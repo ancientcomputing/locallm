@@ -8,7 +8,8 @@ not just written from the API surface.
 Targets macOS 27 on Apple Silicon, with Xcode 27 (Swift 6 tools) to build. Apple's on-device model also runs on macOS 26 (see [Targeting macOS 26 and 27](#targeting-macos-26-and-macos-27-from-one-build)).
 
 **New to the SDK?** Start with [the quickstart](quickstart.md), then read this guide from the top. **Upgrading?**
-Read [migrating to 3.0](migrating-to-3.0.md) first.
+From 3.0, code builds unchanged: see [what is new in 3.1](#what-is-new-in-31). From 2.x, read
+[migrating to 3.0](migrating-to-3.0.md) first.
 
 ## How this guide is organized
 
@@ -22,6 +23,26 @@ Read [migrating to 3.0](migrating-to-3.0.md) first.
 Separate guides, so this one stays readable: [open-weight models on the Mac](local-models-mlx.md),
 [online providers](remote-providers.md), [decision models](decision-models.md),
 [the reference-app walkthrough](walkthrough-plate-today.md) and [the reference](reference.md).
+
+## What is new in 3.1
+
+3.1 adds to 3.0 and removes nothing: code that builds against 3.0.0 builds unchanged. The [CHANGELOG](../CHANGELOG.md)
+lists every API addition.
+
+- **Newer open-weight models.** Gemma 4 (E4B, 12B, 26B-A4B and 31B, including its sliding-window layers), Qwen4
+  35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5 run on the Mac and join the families the prompt cache is verified on,
+  so it is on for them straight away: [The prompt cache](#the-prompt-cache-30). LFM3 runs too, with its tool calls and
+  thinking read; the cache checks it with the usual one-time self-test.
+- **Steadier tool calls on local models.** A tool call is kept in the shape the model's chat template asks for, so a
+  model that sometimes garbled the opening of a call (Qwen4 after a long chat) no longer fails the turn:
+  [Running MLX models](local-models-mlx.md).
+- **Changes to an MCP server's resources are reviewed like changes to its tools.** A new resource waits until the user
+  accepts it, and rewritten resource text asks first. The accepted list is saved with the rest of the server's state, so a
+  change made while your app was closed is caught on the next connect: [Servers: trust, approval and
+  drift](security-guide-for-hosts.md#4-servers-trust-approval-and-drift).
+
+The 3.1 additions to the chat core, Components' chat views and the tools package are listed in the
+[CHANGELOG](../CHANGELOG.md) and [the reference](reference.md); each library's README covers its new pieces.
 
 ## What is new in 3.0
 
@@ -49,8 +70,8 @@ Upgrading from 2.x? [Migrating to 3.0](migrating-to-3.0.md) lists what to change
 > [`model-switch`](../examples/model-switch/) show the multi-binary shapes below.
 
 The simplest way to add the SDK is by URL: the [locallm repo](https://github.com/ancientcomputing/locallm) is a Swift package. In an Xcode project choose
-File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.0.0-GA`, and pick the libraries you use; in a
-`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.0.0-GA")` and
+File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.1.0-RC`, and pick the libraries you use; in a
+`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-RC")` and
 `.product(name: "LocalLMLabSDKCore", package: "locallm")`. [The quickstart](quickstart.md#1-add-the-sdk) has the steps and explains why it is a branch.
 
 To pin the exact files yourself instead: `LocalLMLabSDKCore` ships as a `Core.xcframework` binary, published as a GitHub Release asset on
@@ -183,7 +204,7 @@ Cloud Compute and open-weight (MLX) models need macOS 27, and Claude needs a mac
 
 > **Use it when** you want one object that wires the model registry, the MCP manager, and the
 > connector/workspace facades together, and hands you a ready session. It's entirely optional —
-> every bare type (`MCPServerManager`, `Connectors`, `WorkspaceAccess`, the providers) stays
+> every bare type (`MCPServerManager`, `SystemPermissions`, `WorkspaceAccess`, the providers) stays
 > public and usable without it.
 >
 > **Examples that use it:** [`code-buddy`](../examples/code-buddy/) builds `LocalLMLab` with two
@@ -616,8 +637,8 @@ under a minute on a 64 GB Mac Studio (Qwen3.8-27B); switching back to an earlier
 instead of 15.
 
 - **On by default** for local (MLX) models, memory only, within a budget sized to the Mac (about 14 GB on a 64 GB
-  Mac, about 3 GB on a 24 GB one). Verified families (Qwen3.5/3.8, Qwen3, Qwen3 MoE, Llama, Nemotron 3.5) are on
-  straight away. Any other model gets a one-time self-test (1 to 4 seconds, once per model version per Mac), and a
+  Mac, about 3 GB on a 24 GB one). Verified families (Qwen3.5/3.8, Qwen3, Qwen3 MoE, Llama, Nemotron 3.5, and since 3.1
+  Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds, once per model version per Mac), and a
   model whose memory can't be saved and rewound is reported as not supported and runs normally.
 - **It doesn't change answer quality.** A restore is bit-identical to a fresh read. Against a cache-off run, wording
   can differ slightly by rounding.
@@ -774,7 +795,7 @@ ways.** The specific failure sequence (confirmed live, more than once):
 > **Reach for these when** your app's value is "the model can see — or change — my calendar,
 > reminders, contacts, or where I am," and you don't want to hand-roll the EventKit /
 > Contacts / CoreLocation permission dance and its error/settings-redirect edge cases. Core
-> gives you one uniform request/status/error lifecycle (`Connectors`) across all four, plus
+> gives you one uniform request/status/error lifecycle (`SystemPermissions`) across all four, plus
 > per-connector read *and* write methods. **Exposing the write methods to a model is entirely
 > your decision** — Core enforces nothing beyond the OS's own TCC grant (see the "no built-in
 > gate" note below).
@@ -787,17 +808,17 @@ ways.** The specific failure sequence (confirmed live, more than once):
 
 Core ships four permission-gated connectors, each wrapping the relevant system framework
 (EventKit for Calendar/Reminders, Contacts, CoreLocation) with the request/status/error handling
-already worked out. A unified `Connectors` facade covers the permission lifecycle (identical in
+already worked out. A unified `SystemPermissions` facade (named `Connectors` before 3.1) covers the permission lifecycle (identical in
 shape across all four); each connector's own type covers its actual data-fetching, which differs
 per connector.
 
 ```swift
 // Unified: check/request/manage permission for any connector the same way
-if !Connectors.isAuthorized(.calendar) {
-    let result = await Connectors.requestAccess(.calendar)
+if !SystemPermissions.isAuthorized(.calendar) {
+    let result = await SystemPermissions.requestAccess(.calendar)
     if !result.granted {
         print(result.error ?? "Calendar access denied")
-        if result.needsSystemSettings { Connectors.openSystemSettings(for: .calendar) }
+        if result.needsSystemSettings { SystemPermissions.openSystemSettings(for: .calendar) }
         return
     }
 }
@@ -884,7 +905,7 @@ individually fine.
 > [`code-buddy`](../examples/code-buddy/) and [`repo-qa`](../examples/repo-qa/) include it as a
 > cross-check that tool-calling works at all.
 
-Two more tools ship in Core that aren't part of the `Connectors` facade above, because they're not
+Two more tools ship in Core that aren't part of the `SystemPermissions` facade above, because they're not
 permission-gated at all — no entitlement, no Info.plist key, nothing to request:
 
 ```swift

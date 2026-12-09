@@ -24,6 +24,124 @@ recompiling. A breaking change waits for 2.0. (Before RC.1, `1.0.0-beta.N` and e
 beta.4 → RC.1 changes that can break a build are listed under *Changed — breaking (pre-GA)* in the
 RC.1 entry, and each entry's own "Beta caveats" apply to the betas.)
 
+## 3.1.0 — RC — 2026-12-06
+
+<!-- DRAFT: confirm the headline list and wording before the GA entry. -->
+
+Additive only: code that builds against 3.0.0 builds unchanged. Every declaration that changed gained a defaulted
+parameter; no declaration was removed.
+
+### Models
+
+- **Prompt cache verified on more families:** Gemma 4 (all sizes, with its sliding-window layers), Qwen4 35B-A3B,
+  Inkling 2 Mini and Ternary Bonsai 2.5, on top of 3.0's. Qwen4 35B-A3B and Inkling 2 Mini are new architectures.
+  LFM3's tool calls and thinking are now read; its cache takes the one-time self-test. The 3.1 release checks ran on
+  one checkpoint per family (Qwen3.8, Gemma 4, Nemotron 3.5, Inkling 2, Ternary Bonsai, Qwen4), and the
+  prompt-injection run on six models.
+- **Sliding-window layers** are supported (Gemma 4), saved and restored by the prompt cache.
+- `mlx-swift-lm` is pinned at `f61b77e`.
+
+### Long chats
+
+- Writing that falls apart into broken words is stopped as a loop is (`GenerationLoop.brokenText`, stop reason
+  `brokenText`). It runs again quietly once, then shows the card, kept out of the chat.
+- Tool-call guard for Qwen4: a garbled call no longer fails the turn.
+- A loop's card reads "Retry may loop again; rewording the message often helps."
+
+### MCP
+
+- **Drift on resources.** `ToolChange.Kind` gains `.resourceAdded`, `.resourceRemoved` and `.resourceTextChanged`
+  (`ToolChange.resource` names the resource; `ToolChange.init` takes `resource:`), and `.schemaTextChanged` for other
+  text the model reads in a tool's input schema. `MCPServerState` and its snapshot keep `acceptedResources`,
+  `acceptedResourceTemplates` and `heldResources`. `DriftPolicy.standard` holds a new resource and asks about changed
+  resource text; see [the security guide](docs/security-guide-for-hosts.md#4-servers-trust-approval-and-drift).
+  `ToolChange.Kind` is non-frozen: build `switch` statements with `@unknown default`.
+- **Custom HTTP headers.** `MCPServerManager.addServer` and `ChatController.addSource` take `headers:`;
+  `MCPServerState.customHeaderNames` lists the saved ones (values stay in the Keychain), and `MCPCustomHeaders` holds
+  the rules (`maxCount`, `maxValueBytes`, `refusal(for:authType:)`, `nameRefusal(_:authType:)`).
+- **A client for one server, without a manager.** `MCPClient` (an actor over an `MCPEndpoint`): connect, sign in,
+  tools, resources, prompts, completions and change events, each call with a timeout. `MCPFailover` calls the same
+  request on several providers in turn, cools down one that is rate-limited, and reports why each was skipped
+  (`MCPProviderIssue`, `MCPClientError`). `MCPEndpoint.exaKeyless`, `.parallelKeyless` and `.tavilyKeyless` are
+  ready-made search endpoints.
+- **Fixed: an `MCPTool` on your own `MCPServerManager` works in a `makeSession` session.** Since 3.0.0 the session
+  checked, before each call, whether the tool's server was connected through `lab.mcp`, which doesn't manage a
+  server you connected yourself, so every call came back "not connected to this server" (the `plate-today-tools`
+  example's Todoist). A server `lab.mcp` doesn't manage is now left to the tool's own manager.
+
+### Tools and the tool picker
+
+- **The open tools package, `LocalLMLabSDKTools`** (source, Apache 2.0): Calendar, Reminders, Contacts, Weather,
+  Clock and Location as plug-ins (`SystemTools`), with option groups and a way to extend them without forking
+  (`CalendarOptions`, `ReminderOptions`, `ContactOptions`). See its [README](Tools/README.md) and the `tool-options`
+  example. Core's 3.0 plug-ins remain; use one copy of each.
+- **Option groups.** `ToolOptionGroup`, `ToolPlugin.optionGroups` and `ToolPlugin.makeTools(groups:)` (with default
+  implementations): a plug-in's extra parameters reach the model only when the conversation needs them.
+- **Permissions.** `SystemPermissions` (the stores, `status(_:)`) replaces `Connectors`, which is now
+  `typealias Connectors = SystemPermissions` with the same four static functions. `ChatPlugins.standard` takes
+  `connectors:`.
+- **Status lines and targets.** `ToolStatusText` and `ToolStatusTextProviding` (what a tool is doing, and did, in
+  words; the built-in tools provide it). `ToolTarget` and `TargetResolvingTool`: a tool that changes items it finds
+  by name says which ones a call would change; the SDK resolves them when the user is asked and again just before the
+  call runs, and refuses the call if they differ (`ToolCallContext.approvedTargets`).
+- **Picking.** `ToolMatcher.scoreSources(_:previous:sources:)`
+  (default implementation). `DecisionToolMatcher` takes `calibration:` (`DecisionCalibration`, `fittedCalibrations`).
+  `CapabilityCard` gains decider wording (`asking(_:)`, `choosing(_:)`). `ToolRequest.init` takes `alreadyOffered:`.
+- **Content framing.** `ContentFrame.wrap` takes `toolNotes:`; `ContentFrame.plain(_:)` and `withoutNoteSeparator(_:)`.
+- **Workspace files.** `WorkspaceAccess.lineCount`, `readFileTail` and `editFileMatching`; `search` takes `countOnly:`
+  (`WorkspaceAccess.FileCount`).
+
+### Long chats and generation
+
+- **Watching a generation.** `GenerationWatch`, `GenerationWatcher` and `GenerationLoop` stop a reply that stalls,
+  loops or falls apart into broken words; `GenerationStop` (with `Reason`: `loopInThinking`, `loopInAnswer`, `window`,
+  `stalled`, `brokenText`) says why, and `GenerationStopped` is the error. `WatchedGeneration.run` watches a
+  `LanguageModelSession` reply. `EmptyReply` gains `stop`, `garbled` and the kept text (`kept`, `keptCharacters`).
+- **Compaction.** `CompactionPolicy` and `CompactionReason` (when a chat is summarized, and why);
+  `ChatCompaction.init` takes `reason:` and `size:`.
+- **Continuing a chat in another model.** `ChatContinuation`, `ChatHandoff` (summary, progress, outcome) and
+  `ConversationStore.createContinuation(of:model:summary:seed:)`.
+- **Chat core.** `ChatController`: `complete(_:notice:resend:)`, `handoffSummary(useModel:)`, `isSummarizing`,
+  `modelTranscript`, `compactionRoom(window:)`. `ChatConfiguration`: `compactionPolicy`, `useSavedWorkspace`.
+  `ChatSetup`: `summarizesInContext`, `notesChanges`, `summaryWatch`. `ConversationStore.searchInBackground(_:)`.
+  `ChatAttachments.isPasted(_:)`. `ComposerIntent.detect` takes `bareTokens:`.
+- **Sessions.** `LocalLMLabSession.stopTurn()`, `lastTurnMetrics`, `generationWatch`, `noteAccessGranted(_:)` and
+  `lastTurnMadeChange`. `SessionOptions.thinkingBudget`, `ModelID.parameterBillions`,
+  `ModelProvider.watchesGenerations`, `ToolPreparation.optionGroups` and `requestedToolsNote`,
+  `LocalLMLabError.isGPUMemoryRefusal`.
+- **Live speed.** `LiveCallSpeed`: a model call's phase, time to first token, prompt read and restored, output rate.
+
+### LocalLMLabSDKInference
+
+- `MLXSpeedMeter` (the latest `LiveCallSpeed`) and `MLXCallSpeed`; `MLXActivityMonitor`.
+- Speed helpers: `MTPDraftSpec` and `pairMTPHead(_:with:)` (a model's own multi-token-prediction head),
+  `PromptLookupSpec` and `setPromptLookup(_:for:)` (drafts copied from the prompt).
+- `contextWindow(for:)`, `windowCap(for:)`, `declaresToolsInline(for:)` and `unloadBeforeNextLoad(_:)`.
+- **`SessionOptions.prefillStepSize` is capped at 512 on Qwen4.** On M5 Macs, MLX 0.32.4 (mlx-swift 0.33.0) reads
+  a chunk of 1,024 or more tokens of Qwen4's sparse attention through a kernel that doesn't compile for head size 256
+  with a boolean mask, and the app stops with a fatal error. For Qwen4 a larger setting is now lowered to 512, the
+  SDK's default, and logged (subsystem `LocalLMLabSDKInference`, category `prefill`). Other models take any chunk
+  size, as before.
+
+### LocalLMLabSDKComponents
+
+- `LiveSpeedView`, `MCPHeaderFields` (with `MCPHeaderDraft`) and `ChatContinuationHeader`.
+- `EmptyReplyCardView.init` takes `kept:` and `keptCharacters:`.
+
+`LocalLMLabSDKClaude`, `LocalLMLabSDKRemote` and `MCPAppsHost` have no API changes.
+[`docs/api-surface.md`](docs/api-surface.md) lists every public declaration.
+
+### Checksums (SHA-256)
+
+```
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       67f7124442a0bf209f7a5c04c234cd5abac66072472be2b96c701323934b8d5b
+LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
+LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  71d667319b32549adee43ea6d6432eba6a0bdc7ff8b00118afd086173bb04085
+LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
+```
+
+---
+
 ## 3.0.0 — GA — 2026-11-09 (binaries re-published 2026-11-14, 2026-11-15 and 2026-11-16)
 
 A major release. Four things change how an app uses the SDK:

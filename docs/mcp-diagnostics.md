@@ -115,6 +115,11 @@ arguments, or a local server's error output. It removes the value of an `Authori
 call's arguments at `debug` level can't carry a credential into the log. A tool's error is logged by its size, not by
 its text.
 
+**New in 3.1, custom header values.** The values of a server's custom HTTP headers (`addServer(headers:)`, often an
+API key, 8 characters or longer) are removed from log lines, whatever their shape, and from anything the server sends back: a server that
+echoes a header in a result or an error doesn't hand its value to the model. A redirect to another origin is followed
+without the custom headers, and logged under `MCP.connection`.
+
 ### This is not the audit trail
 
 Diagnostics are for finding bugs. They are off-content and meant to be read by a developer, and a level below the

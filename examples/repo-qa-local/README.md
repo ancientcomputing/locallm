@@ -63,7 +63,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ```
 
 Skip it if `xcode-select -p` already points at Xcode 27 (adjust the path if yours lives elsewhere). Leaves your system default alone; lasts only for the current terminal. `Package.swift` builds
-against SDK `1.0.0-RC.1` with no further setup — it links **two** binaries,
+against SDK `3.1.0-RC` (its `defaultSDKVersion`) with no further setup — it links **two** binaries,
 `LocalLMLabSDKCore.xcframework` and `LocalLMLabSDKInference.xcframework` (the MLX runtime), from
 that one GitHub Release. `export LOCALLM_SDK_VERSION=<version>` to pin a different published
 release. **No Metal Toolchain needed** — the prebuilt Inference xcframework bundles the compiled
@@ -115,10 +115,11 @@ Run it in a terminal and you see everything; nothing to enable. The streams are 
 - **stderr** — `model: …`, download `%`, `Connecting to Deepwiki…`, the tool list, `Asking: …`,
   errors.
 
-So you can keep just the answer:
+So you can keep just the answer (with a thinking model such as Qwen3, its reasoning comes first, in
+a `<think>` block, since it is part of the reply):
 
 ```bash
-swift run RepoQALocal facebook/react 2>/dev/null           # just the answer to the terminal
+swift run RepoQALocal facebook/react 2>/dev/null           # just the reply to the terminal
 swift run RepoQALocal facebook/react > answer.md            # save the answer, watch progress live
 swift run RepoQALocal facebook/react 2>&1 | tee run.log     # capture the whole run
 ```
@@ -181,7 +182,7 @@ That's the point: the model layer is a swap-in, not a rewrite.
 ## Verified live
 
 ```
-model: mlx:mlx-community/Qwen3-8B-4bit  ·  SDK 1.0.0-GA
+model: mlx:mlx-community/Qwen3-8B-4bit  ·  SDK 3.1.0-RC
 pinned to 545dc42 (shipped with this example)
 Connecting to Deepwiki…
 Skipping read_wiki_contents: excluded by this example.

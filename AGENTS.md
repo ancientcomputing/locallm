@@ -1,6 +1,6 @@
 # Working with the LocalLM SDK (for coding agents)
 
-This is the public home of the LocalLM Lab SDK (release `3.0.0-GA`): its documentation, examples, the source of
+This is the public home of the LocalLM Lab SDK (release `3.1.0-RC`): its documentation, examples, the source of
 `Components` and `MCPAppsHost`, and links to the prebuilt frameworks on the GitHub releases. The rest of the SDK's source
 is closed, so you build apps that use it. You do not edit the SDK.
 
@@ -46,9 +46,9 @@ Use these in order, and do not write SDK code from memory:
 
 ## Linking the SDK
 
-This repo is a Swift package. Add it by URL with the rule **Branch** `3.0.0-GA` (each release is its own branch, so a
+This repo is a Swift package. Add it by URL with the rule **Branch** `3.1.0-RC` (each release is its own branch, so a
 version rule such as "Up to Next Major" does not apply): in an Xcode project, File → Add Package Dependencies (the command needs an open project; with no project, use a Swift package); in a `Package.swift`,
-`.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.0.0-GA")` and
+`.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-RC")` and
 `.product(name: "LocalLMLabSDKCore", package: "locallm")`. The products are `LocalLMLabSDKCore`, `LocalLMLabSDKInference`,
 `LocalLMLabSDKRemote`, `LocalLMLabSDKClaude`, `LocalLMLabSDKComponents` and `LocalLMLabSDKMCPAppsHost`; add only what the app uses.
 To pin the exact files instead, the four frameworks are binary targets: the release's `.xcframework.zip` URL and the checksum from
@@ -57,5 +57,5 @@ the `.sha256` file beside it. A Swift package *executable* (not an Xcode app pro
 
 ## If you do not have this repo on disk
 
-The same files are on the `3.0.0-GA` branch. Read them from
-`https://raw.githubusercontent.com/ancientcomputing/locallm/3.0.0-GA/<path>`, for example `.../docs/api-surface.md`.
+The same files are on the `3.1.0-RC` branch. Read them from
+`https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-RC/<path>`, for example `.../docs/api-surface.md`.

@@ -33,7 +33,7 @@ Deepwiki calls.
 
 > **Want the answer to come from a model you download and run locally instead?**
 > [`repo-qa-local`](../repo-qa-local) is this exact tool with an open-weight MLX model
-> (`mlx-community/Qwen3-8B-4bit` by default) routed through the 1.0 model layer — the smallest
+> (`mlx-community/Qwen3-8B-4bit` by default) routed through the SDK's model layer — the smallest
 > possible model-layer + MLX example. Diff the two `main.swift`s to see what the model layer adds.
 
 ## Quick start
@@ -61,10 +61,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ```
 
 Skip it if `xcode-select -p` already points at Xcode 27 (adjust the path if yours lives elsewhere). Leaves your system default alone; lasts only for the current terminal (re-run it in each new one,
-or add it to your `~/.zshrc`). `Package.swift` builds against SDK `1.0.0-RC.1` with no further
-setup — `export LOCALLM_SDK_VERSION=<version>` here to pin a different published release.
-(`MCPTool`, this app's whole point, first shipped in SDK `0.8.0`, but on macOS 27 you use
-`1.0.0-beta.4+`.)
+or add it to your `~/.zshrc`). `Package.swift` builds against SDK `3.1.0-RC` (its `defaultSDKVersion`)
+with no further setup — `export LOCALLM_SDK_VERSION=<version>` here to pin a different published release.
+(`MCPTool`, this app's whole point, has been in the SDK since `0.8.0`.)
 
 **3. Build:**
 

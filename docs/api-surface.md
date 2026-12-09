@@ -4,7 +4,7 @@
 > Do not hand-edit. `reference.md`, "The reference" is the *narrative* reference; this is the check.
 > Get-only properties print as a plain `var` here (a stored `public internal(set) var`, such as the connector
 > stores, included); `reference.md` marks them `{ get }`.
-> SDK version: `"3.0.0"` · generated 2026-11-16T16:33Z
+> SDK version: `"3.1.0-RC"` · generated 2026-12-08T00:21Z
 
 ## LocalLMLabSDKCore
 
@@ -266,12 +266,58 @@ public struct ChatCompaction : Sendable, Codable, Equatable
 public var summary: String?
 public var keptExchanges: Int
 public var date: Date
-public init(summary: String?, keptExchanges: Int, date: Date = Date())
+public var reason: CompactionReason?
+public var size: Int?
+public init(summary: String?, keptExchanges: Int, date: Date = Date(), reason: CompactionReason? = nil, size: Int? = nil)
 public static func == (a: ChatCompaction, b: ChatCompaction) -> Bool
 public func encode(to encoder: any Encoder) throws
 public init(from decoder: any Decoder) throws
 public var conversationSize: Int
 public func compactIfLong(above tokens: Int, keepingLast: Int = 3, aimingBelow target: Int? = nil) async -> ChatCompaction?
+public struct ChatContinuation : Sendable, Codable, Equatable
+public enum Source : String, Sendable, Codable
+case model
+case excerpt
+public init?(rawValue: String)
+public var rawValue: String
+public var from: UUID
+public var fromTitle: String
+public var fromModel: String?
+public var summary: String?
+public var source: ChatContinuation.Source
+public var summarizedBy: String?
+public var problem: String?
+public var date: Date
+public init(from: UUID, fromTitle: String, fromModel: String?, summary: String?, source: ChatContinuation.Source, summarizedBy: String? = nil, problem: String? = nil, date: Date = Date())
+public var summaryModel: String?
+public static func == (a: ChatContinuation, b: ChatContinuation) -> Bool
+public func encode(to encoder: any Encoder) throws
+public init(from decoder: any Decoder) throws
+public enum ChatHandoff
+public struct Summary : Sendable, Equatable
+public var text: String?
+public var source: ChatContinuation.Source
+public var by: String?
+public var problem: String?
+public init(text: String?, source: ChatContinuation.Source, by: String? = nil, problem: String? = nil)
+public static func == (a: ChatHandoff.Summary, b: ChatHandoff.Summary) -> Bool
+public struct Progress : Sendable, Equatable
+public var activity: String?
+public var reasoning: Int
+public var answer: Int
+public var elapsed: Duration
+public static func == (a: ChatHandoff.Progress, b: ChatHandoff.Progress) -> Bool
+public struct Outcome : Sendable, Equatable
+public var text: String?
+public var problem: String?
+public var cancelled: Bool
+public static func == (a: ChatHandoff.Outcome, b: ChatHandoff.Outcome) -> Bool
+@MainActor public static func summary(of transcript: Transcript, lab: LocalLMLab, route: RouteName, watch: GenerationWatch = GenerationWatch(), isCancelled: @escaping @MainActor @Sendable () -> Bool = { false }, progress: @escaping @MainActor @Sendable (ChatHandoff.Progress) -> Void = { _ in }) async -> ChatHandoff.Outcome
+public static func summarizer(leaving old: ModelID, for target: ModelID) -> ModelID?
+public static func excerpt(_ transcript: Transcript) -> String?
+public static func seed(instructions: String, summary: String?) -> Transcript
+public static func summary(in transcript: Transcript) -> String?
+public func handoffSummary() async -> String?
 public enum ChatStatus : Sendable, Equatable
 case ready
 case responding
@@ -285,7 +331,9 @@ public var hashValue: Int
 @MainActor public var intents: Set<ComposerIntent.Kind>
 @MainActor public var compactsAbove: Int?
 @MainActor public var compactionKeepsLast: Int
+@MainActor public var compactionPolicy: CompactionPolicy?
 @MainActor public var isWorkspaceSaved: ((_ path: String) -> Bool)?
+@MainActor public var useSavedWorkspace: ((_ path: String) -> String?)?
 @MainActor public var interceptMessage: ((String) -> ChatCard.Kind?)?
 @MainActor public var saveModelTranscript: () -> Bool
 @MainActor public var isRejectedToolCall: ((any Error) -> Bool)?
@@ -310,6 +358,7 @@ public var hashValue: Int
 @MainActor final public var cards: [ChatCard]
 @MainActor final public var editingLastMessage: String?
 @MainActor final public var isCompacting: Bool
+@MainActor final public var isSummarizing: Bool
 @MainActor public init(lab: LocalLMLab, store: ConversationStore, conversation: UUID, configuration: ChatConfiguration, openSession: Bool = true, cacheIsCold: Bool = false)
 @MainActor final public var filesFolder: URL
 @MainActor final public var canRegenerate: Bool
@@ -317,6 +366,8 @@ public var hashValue: Int
 @MainActor final public func run(_ prompt: String, retryRejected: Bool = true)
 @MainActor public static let setAsideNotice: String
 @MainActor final public func sendFromWidget(_ text: String, instance: String)
+@MainActor final public var modelTranscript: Transcript?
+@MainActor final public func handoffSummary(useModel: Bool = true) async -> ChatHandoff.Summary
 @MainActor final public func stop()
 @MainActor final public func regenerate()
 @MainActor final public func canRetry(_ card: ChatCard) -> Bool
@@ -327,7 +378,7 @@ public var hashValue: Int
 @MainActor final public func resolve(_ card: ChatCard, resend: Bool)
 @MainActor final public func isGranted(_ card: ChatCard) -> Bool
 @MainActor final public func refreshPermissionCards(resend: Bool = true)
-@MainActor final public func complete(_ card: ChatCard, notice: String?)
+@MainActor final public func complete(_ card: ChatCard, notice: String?, resend: Bool = false)
 @MainActor final public func dismiss(_ card: ChatCard)
 @MainActor final public func decline(_ card: ChatCard)
 @MainActor final public func sendAsMessage(_ card: ChatCard)
@@ -337,10 +388,11 @@ public var hashValue: Int
 @MainActor final public func allow(_ card: ChatCard) async
 @MainActor final public func openSystemSettings(for card: ChatCard)
 @MainActor final public func review(_ card: ChatCard, accept: Bool)
-@MainActor final public func addSource(_ card: ChatCard, url: URL, name: String, authType: MCPAuthType, token: String?, trusted: Bool = false) async
+@MainActor final public func addSource(_ card: ChatCard, url: URL, name: String, authType: MCPAuthType, token: String?, trusted: Bool = false, headers: [String : String] = [:]) async
 @MainActor final public func showAddSource(url: String = "", name: String = "") -> ChatCard
 @MainActor final public func sendWithoutKey(_ card: ChatCard)
 nonisolated public static let compactionWindowShare: Double
+nonisolated public static func compactionRoom(window: Int) -> Int
 nonisolated public static func compactionThreshold(_ configured: Int, window: Int?) -> Int
 @MainActor final public func cancelCompaction()
 @MainActor final public func save()
@@ -367,12 +419,15 @@ public var framesUntrustedContent: Bool
 public var asksBeforeSendingReadContent: Bool
 public var permissionAsking: PermissionAsking
 public var requestsTools: Bool
+public var notesChanges: Bool
 public var standingInstructions: (@Sendable () -> String)?
 public var retryOnContextOverflow: RetryPolicy
 public var mcpAppHints: Bool
 public var now: @Sendable () -> Date
 public var retriesEmptyReply: Bool
 public var trimsOldResults: Bool
+public var summarizesInContext: Bool
+public var summaryWatch: GenerationWatch
 public init(route: RouteName, instructions: String, authorizer: (any ToolCallAuthorizer)? = nil)
 public var newChatInstructions: String
 public func sendsImages(to model: ModelID) -> Bool
@@ -389,7 +444,7 @@ public static func imageTextRule(looks: Bool) -> String
 public enum ChatPlugins
 public static var webOptions: WebReadingOptions
 public static let standardIDs: [PluginID]
-public static func standard(files: URL, workspaces: [Workspace], defaultWorkspace: String?, filesPlugin: Bool, readsImages: Bool, looker: (any ImageLooking)? = nil) -> [any ToolPlugin]
+public static func standard(files: URL, workspaces: [Workspace], defaultWorkspace: String?, filesPlugin: Bool, readsImages: Bool, looker: (any ImageLooking)? = nil, connectors: [any ToolPlugin]? = nil) -> [any ToolPlugin]
 public static let pluginID: PluginID
 public static let pluginID: PluginID
 public struct ClockTool : Tool
@@ -495,6 +550,25 @@ public struct ProcessCommandRunner : CommandRunner
 public let programs: ExternalProgramsSwitch
 public init(programs: ExternalProgramsSwitch)
 public func run(_ spec: CommandSpec) async throws -> CommandResult
+public enum CompactionReason : Sendable, Codable, Equatable
+case startPoint(Int)
+case windowShare(Int, window: Int)
+case memory(Int)
+case fixed(Int)
+public var tokens: Int
+public var explanation: String
+public static func == (a: CompactionReason, b: CompactionReason) -> Bool
+public func encode(to encoder: any Encoder) throws
+public init(from decoder: any Decoder) throws
+public struct CompactionPolicy : Sendable
+public var startPoints: [String : Int]
+public var memoryLimit: (@Sendable (ModelID) -> Int?)?
+public init(startPoints: [String : Int] = CompactionPolicy.measured, memoryLimit: (@Sendable (ModelID) -> Int?)? = nil)
+public static let turnGrowth: Int
+public static let measured: [String : Int]
+public static let summarizesInContext: Set<String>
+public static let candidates: [String : Int]
+public func limit(for model: ModelID, window: Int?, fallback: Int?) -> CompactionReason?
 public enum ComposerIntent : Equatable, Sendable
 case addSource(url: String, name: String)
 case addWorkspace(path: String)
@@ -507,13 +581,14 @@ nonisolated public static var allCases: [ComposerIntent.Kind]
 public func hash(into hasher: inout Hasher)
 public var hashValue: Int
 public var kind: ComposerIntent.Kind
-public static func detect(_ text: String, hasAttachments: Bool = false, kinds: Set<ComposerIntent.Kind> = Set(Kind.allCases)) -> ComposerIntent?
+public static func detect(_ text: String, hasAttachments: Bool = false, kinds: Set<ComposerIntent.Kind> = Set(Kind.allCases), bareTokens: Bool = true) -> ComposerIntent?
 public static func addSource(in text: String) -> (url: String, name: String)?
 public static func workspacePath(in text: String) -> String?
 public static func withoutKeys(_ text: String) -> String?
 public static func withoutKeys(_ text: String, includingBareTokens: Bool) -> String?
 public static func == (a: ComposerIntent, b: ComposerIntent) -> Bool
 public enum ChatAttachments
+public static func isPasted(_ url: URL) -> Bool
 public static let prefix: String
 public static func line(_ name: String) -> String
 public static func names(in prompt: String) -> [String]
@@ -535,25 +610,6 @@ public init(_ tools: [MCPToolDescriptor])
 public var trustEffect: String
 public var summary: String
 public static func addedSummary(name: String, tools: [MCPToolDescriptor], trusted: Bool) -> String
-public enum Connector : String, CaseIterable, Sendable
-case calendar
-case reminders
-case contacts
-case location
-public init?(rawValue: String)
-public typealias AllCases = [Connector]
-nonisolated public static var allCases: [Connector]
-public var rawValue: String
-public struct ConnectorAccessResult : Sendable
-public var granted: Bool
-public var error: String?
-public var needsSystemSettings: Bool
-public var restricted: Bool
-public enum Connectors
-public static func isAuthorized(_ connector: Connector) -> Bool
-public static func requestAccess(_ connector: Connector) async -> ConnectorAccessResult
-public static func isRestricted(_ connector: Connector) -> Bool
-public static func openSystemSettings(for connector: Connector)
 public enum ContactsAccess
 nonisolated(unsafe) public static var store: CNContactStore
 public static var authorizationStatus: CNAuthorizationStatus
@@ -743,6 +799,8 @@ public var unanswered: Set<Int>?
 public var unansweredNotes: [Int : String]?
 public var compactions: [Int : ChatCompaction]?
 public var extra: [String : String]?
+public var model: String?
+public var continuation: ChatContinuation?
 public init(id: UUID, title: String, created: Date, updated: Date)
 public func isContentLink(_ url: URL) -> Bool
 public static func == (a: ConversationMeta, b: ConversationMeta) -> Bool
@@ -786,6 +844,7 @@ public init(from decoder: any Decoder) throws
 @MainActor final public func folder(_ id: UUID) -> URL
 @MainActor final public func files(_ id: UUID) -> URL
 @MainActor final public func create() -> ConversationMeta
+@MainActor final public func createContinuation(of source: UUID, model: String, summary: ChatHandoff.Summary, seed: Transcript) -> ConversationMeta
 @MainActor final public func meta(_ id: UUID) -> ConversationMeta?
 @MainActor final public func update(_ id: UUID, touch: Bool = true, _ change: (inout ConversationMeta) -> Void)
 @MainActor final public func rename(_ id: UUID, to title: String)
@@ -795,6 +854,7 @@ public init(from decoder: any Decoder) throws
 @MainActor final public func loadModel(_ id: UUID) -> Transcript?
 @MainActor final public func save(_ id: UUID, shown: Data?, model: Transcript?)
 @MainActor final public func search(_ query: String) -> [ConversationMeta]
+@MainActor final public func searchInBackground(_ query: String) async -> [UUID]
 public struct JSONColumnSpec
 public var header: String
 public var path: String
@@ -1507,10 +1567,19 @@ public var changedSomething: Bool
 public var announced: Bool
 public var attempts: Int
 public var repeated: Bool
-public init(reasoned: Bool, toolCalls: Int, retried: Bool = false, changedSomething: Bool? = nil, announced: Bool = false, attempts: Int? = nil, repeated: Bool = false)
+public var stop: GenerationStop?
+public var garbled: Bool
+public var detail: String?
+public var kept: String?
+public var keptCharacters: Int
+public init(reasoned: Bool, toolCalls: Int, retried: Bool = false, changedSomething: Bool? = nil, announced: Bool = false, attempts: Int? = nil, repeated: Bool = false, stop: GenerationStop? = nil, garbled: Bool = false, detail: String? = nil, kept: String? = nil)
+public static let keptLimit: Int
+nonisolated(unsafe) public static var takesPromisedSteps: Bool
+public var nudge: String
 public var note: String
 public static func == (a: EmptyReply, b: EmptyReply) -> Bool
 public var lastTurnEmptyReply: EmptyReply?
+public var lastTurnMadeChange: Bool
 public struct SaveAsPolicy : Sendable, Equatable
 public var directory: String?
 public var allowedExtensions: Set<String>?
@@ -1543,6 +1612,55 @@ public var resets: Date?
 public static func == (a: GenerationErrorDescription.QuotaLimit, b: GenerationErrorDescription.QuotaLimit) -> Bool
 public static func contextOverflowMessage(_ error: any Error, assistant: String?) -> String?
 public static func modelServiceMessage(_ error: any Error, assistant: String?, repeated: Bool) -> String?
+public struct GenerationActivity : Sendable, Equatable
+public var text: String
+public var patience: Duration?
+public init(text: String, patience: Duration? = nil)
+public static func == (a: GenerationActivity, b: GenerationActivity) -> Bool
+public struct GenerationStop : Sendable, Equatable, Codable
+public enum Reason : String, Sendable, Equatable, Codable
+case loopInThinking
+case loopInAnswer
+case window
+case stalled
+case brokenText
+public init?(rawValue: String)
+public var rawValue: String
+public var reason: GenerationStop.Reason
+public var detail: String
+public init(_ reason: GenerationStop.Reason, detail: String)
+public var sentence: String
+public var forWhatItWrote: Bool
+public static func == (a: GenerationStop, b: GenerationStop) -> Bool
+public func encode(to encoder: any Encoder) throws
+public init(from decoder: any Decoder) throws
+public struct GenerationStopped : Error, Sendable
+public let stop: GenerationStop
+public init(_ stop: GenerationStop)
+public static func find(in error: any Error) -> GenerationStopped?
+public struct GenerationWatch : Sendable
+public var stall: Duration?
+public var loopCheckFrom: Int
+public var recycledFor: Int
+public var activity: (@Sendable () -> GenerationActivity?)?
+public init(stall: Duration? = .seconds(60), loopCheckFrom: Int = 1_500, recycledFor: Int = 10_000, activity: (@Sendable () -> GenerationActivity?)? = nil)
+public static let turn: GenerationWatch
+final public class GenerationWatcher : @unchecked Sendable
+final public let watch: GenerationWatch
+public static let loopCheckEvery: Int
+public init(_ watch: GenerationWatch)
+final public func stop(reasoning: String, answer: String, textRules: Bool = true) -> GenerationStop?
+final public func stop(reply: String, textRules: Bool = true) -> GenerationStop?
+final public func stopAtEnd(reply: String) -> GenerationStop?
+final public func check(reasoning: String, answer: String) -> String?
+public enum GenerationLoop
+public static func find(in text: String) -> String?
+public static func repeatingUnit(_ text: String, minSpan: Int = 200) -> String?
+public static func repetition(in text: String) -> String?
+public static func brokenText(in text: String) -> String?
+public static let brokenCheckFrom: Int
+public static func repeatsTail(_ text: String) -> Bool
+public static func recycledShare(_ text: String) -> Double
 public enum ArchiveError : Error, Equatable
 case notEmpty
 case unsupportedFormat(String)
@@ -1575,6 +1693,7 @@ public static func == (a: HostTranscript.ReplyInProgress, b: HostTranscript.Repl
 @MainActor final public var spillDirectory: URL?
 @MainActor final public var toolCalls: [ToolCallRecord]
 @MainActor final public func toolCall(id: String) -> ToolCallRecord?
+public func replyWithOneThinkingBlock(_ text: String) -> String
 public enum ImageLookPurpose : Sendable, Equatable
 case read
 case layout
@@ -1681,6 +1800,37 @@ public static func encodeResponse(_ decision: Decision, model: String, request: 
 public static func decodeResponse(_ data: Data, request: DecisionRequest) throws -> JevWire.Response
 public static func encodeError(message: String, type: String, code: Int) -> Data
 public static func errorMessage(in data: Data) -> String?
+public struct LiveCallSpeed : Sendable, Equatable
+public enum Phase : String, Sendable
+case readingPrompt
+case thinking
+case answering
+case callingTool
+case finished
+public init?(rawValue: String)
+public var rawValue: String
+public var model: String
+public var modelCall: Int
+public var phase: LiveCallSpeed.Phase
+public var startedAt: Date
+public var firstTokenAt: Date?
+public var finishedAt: Date?
+public var promptTokens: Int
+public var restoredTokens: Int
+public var readTokens: Int
+public var generatedTokens: Int
+public var thinkingTokens: Int
+public var recentTokensPerSecond: Double?
+public var averageTokensPerSecond: Double?
+public var draftsProposed: Int?
+public var draftsAccepted: Int?
+public init(model: String, modelCall: Int, phase: LiveCallSpeed.Phase = .readingPrompt, startedAt: Date, promptTokens: Int, restoredTokens: Int = 0, readTokens: Int = 0, generatedTokens: Int = 0, thinkingTokens: Int = 0)
+public var timeToFirstToken: TimeInterval?
+public var newPromptTokens: Int
+public var promptTokensPerSecond: Double?
+public var draftAcceptedShare: Double?
+public var answerTokens: Int
+public static func == (a: LiveCallSpeed, b: LiveCallSpeed) -> Bool
 @MainActor final public func decide(route: RouteName, state: DecisionState, questions: [DecisionQuestion]) async throws -> Decision
 public struct DecisionEvaluation : Sendable
 public struct QuestionScore : Sendable, Hashable
@@ -1765,6 +1915,8 @@ case generation(underlying: any Error)
 case context(detail: String)
 case mcp(detail: String)
 case connector(detail: String)
+public static let gpuMemoryDetailPrefix: String
+public var isGPUMemoryRefusal: Bool
 public var errorDescription: String?
 public enum LocalLMLabSDKVersion
 public static let current: String
@@ -1779,7 +1931,11 @@ public let modelID: ModelID
 public var retryOnContextOverflow: RetryPolicy
 public var retriesEmptyReply: Bool
 public static let emptyReplyRetries: Int
+public static let loopRetries: Int
 public var trimsOldResults: Bool
+public var generationWatch: GenerationWatch
+public var summaryWatch: GenerationWatch
+public var summarizesInContext: Bool
 public var turnContext: (@Sendable () -> String?)?
 public var toolContext: (@Sendable (ToolPreparation) -> String?)?
 public var sendsImagesToModel: Bool
@@ -1787,11 +1943,13 @@ public var framesUntrustedContent: Bool
 public var asksBeforeSendingReadContent: Bool
 public var permissionAsking: PermissionAsking
 public var requestsTools: Bool
+public var notesChanges: Bool
 public var standingInstructions: (@Sendable () -> String)?
 public var usesDynamicTools: Bool
 public func updateDynamicTools(_ dynamicTools: DynamicTools) -> Bool
 public func pinTools(_ refs: Set<ToolRef>)
 public func skipForNextTurn(permissions: Set<PluginPermission> = [], servers: Set<MCPServerID> = [])
+public func noteAccessGranted(_ permissions: Set<PluginPermission>)
 public func linkSources(in text: String) async -> [(url: URL, source: LinkSource)]
 public func linkSources(in text: String) -> [(url: URL, source: LinkSource)]
 public func carryOverTools(_ refs: [ToolRef], history: ToolHistory? = nil)
@@ -1809,9 +1967,11 @@ public var citations: [Citation]
 public var hostTranscript: HostTranscript
 public func reconcileServerToolArtifacts()
 public var contextBudget: ContextBudget
+public var lastTurnMetrics: [String : String]
 public var lastTurnRoom: TurnRoomReport?
 public var auditConversation: String?
 public func cancel()
+public func stopTurn()
 final public class LocationAccess : NSObject, CLLocationManagerDelegate, @unchecked Sendable
 public static let shared: LocationAccess
 final public var lastFetchFailureReason: String?
@@ -1870,6 +2030,47 @@ public var appVisibility: Set<MCPAppVisibility>
 public var isModelVisible: Bool
 public var isMCPAppResource: Bool
 public var isMCPAppResource: Bool
+public struct MCPEndpoint : Sendable, Hashable
+public var name: String
+public var url: URL
+public var headers: [String : String]
+public var bearerToken: String?
+public var oauthClientID: String?
+public init(name: String, url: URL, headers: [String : String] = [:], bearerToken: String? = nil, oauthClientID: String? = nil)
+public static let exaKeyless: MCPEndpoint
+public static let parallelKeyless: MCPEndpoint
+public static let tavilyKeyless: MCPEndpoint
+public static func == (a: MCPEndpoint, b: MCPEndpoint) -> Bool
+public func hash(into hasher: inout Hasher)
+public var hashValue: Int
+public enum MCPClientError : Error, Sendable
+case timedOut
+case cancelled
+case rateLimited
+case toolError(String)
+case server(MCPServerError)
+public actor MCPClient
+nonisolated final public let endpoint: MCPEndpoint
+public var identity: MCPServerIdentity?
+public init(endpoint: MCPEndpoint, limits: MCPResponseLimits = .default, session: URLSession? = nil, handlers: MCPClientHandlers = MCPClientHandlers())
+nonisolated final public let limits: MCPResponseLimits
+nonisolated public var serverID: MCPServerID
+public func connect(timeout: Duration = .seconds(3)) async throws -> MCPServerIdentity
+public func signIn(timeout: Duration = .seconds(300)) async throws -> MCPServerIdentity
+public func signOut()
+nonisolated public var hasStoredSignIn: Bool
+public func tools(timeout: Duration = .seconds(3)) async throws -> [MCPToolDescriptor]
+public func refreshTools(timeout: Duration = .seconds(3)) async throws -> [MCPToolDescriptor]
+public func callTool(_ name: String, arguments: [String : MCPValue] = [:], allowElicitation: Bool = false, timeout: Duration = .seconds(3)) async throws -> MCPToolResult
+public func resources(timeout: Duration = .seconds(5)) async throws -> [MCPResourceDescriptor]
+public func resourceTemplates(timeout: Duration = .seconds(5)) async throws -> [MCPResourceTemplateDescriptor]
+public func readResource(_ uri: String, timeout: Duration = .seconds(10)) async throws -> MCPResourceContent
+public func prompts(timeout: Duration = .seconds(5)) async throws -> [MCPPromptDescriptor]
+public func prompt(_ name: String, arguments: [String : String] = [:], timeout: Duration = .seconds(10)) async throws -> [MCPPromptMessage]
+public func complete(_ reference: MCPCompletionReference, argument: String, value: String, context: [String : String] = [:], timeout: Duration = .seconds(3)) async throws -> [String]
+public func changes(_ filter: MCPSubscriptionFilter) -> AsyncStream<MCPChangeEvent>
+public func close()
+@_semantics("defaultActor") nonisolated final public var unownedExecutor: UnownedSerialExecutor
 public struct MCPElicitationField : Sendable, Equatable
 public enum Kind : Sendable, Equatable
 case string(format: String?)
@@ -1961,6 +2162,11 @@ public var rawValue: String
 public enum MCPCredentialProbe
 public static func storedKind(for server: URL) -> MCPStoredCredentialKind?
 public static func requiresAuth(declared authType: MCPAuthType, server: URL) -> Bool
+public enum MCPCustomHeaders
+public static let maxCount: Int
+public static let maxValueBytes: Int
+public static func refusal(for headers: [String : String], authType: MCPAuthType) -> String?
+public static func nameRefusal(_ name: String, authType: MCPAuthType) -> String?
 public enum MCPLogLevel : Int, Sendable, Comparable, Codable
 case debug, info, notice, error, off
 public static func < (l: MCPLogLevel, r: MCPLogLevel) -> Bool
@@ -1989,6 +2195,40 @@ public static func exportText() -> String
 public static func exportJSON() -> Data
 public static func snapshot() -> [MCPDiagnosticEvent]
 public static func clear()
+public struct MCPProviderIssue : Sendable, Equatable
+public enum Reason : Sendable, Equatable
+case timedOut
+case rateLimited(until: ContinuousClock.Instant)
+case coolingDown(until: ContinuousClock.Instant)
+case signInRequired
+case unreachable
+case failed(String)
+public static func == (a: MCPProviderIssue.Reason, b: MCPProviderIssue.Reason) -> Bool
+public let provider: String
+public let reason: MCPProviderIssue.Reason
+public init(provider: String, reason: MCPProviderIssue.Reason)
+public func message(now: ContinuousClock.Instant = .now) -> String
+public static func == (a: MCPProviderIssue, b: MCPProviderIssue) -> Bool
+public actor MCPFailover
+public struct Provider : Sendable
+public let client: MCPClient
+public let tool: String
+public let arguments: @Sendable (String) -> [String : MCPValue]
+public init(client: MCPClient, tool: String, arguments: @escaping @Sendable (String) -> [String : MCPValue])
+public struct Answer : Sendable
+public let provider: String
+public let result: MCPToolResult
+public let unavailable: [MCPProviderIssue]
+public enum Failure : Error, Sendable
+case allFailed([MCPProviderIssue])
+public var issues: [MCPProviderIssue]
+public func alert(title: String = "Search isn’t available", now: ContinuousClock.Instant = .now) -> (title: String, message: String)
+public init(_ providers: [MCPFailover.Provider], timeout: Duration = .seconds(3), coolDown: Duration = .seconds(15 * 60), isRateLimitMessage: @escaping @Sendable (String) -> Bool = MCPFailover.looksRateLimited, isLimitNotice: @escaping @Sendable (MCPToolResult) -> Bool = MCPFailover.looksLikeLimitNotice)
+public func call(_ request: String) async throws -> MCPFailover.Answer
+public func coolingDown() -> [String]
+public static let looksLikeLimitNotice: @Sendable (_ result: MCPToolResult) -> Bool
+public static let looksRateLimited: @Sendable (_ text: String) -> Bool
+@_semantics("defaultActor") nonisolated final public var unownedExecutor: UnownedSerialExecutor
 public enum MCPOAuthFlow
 nonisolated(unsafe) public static var redirectURI: String
 nonisolated(unsafe) public static var clientName: String
@@ -2064,6 +2304,7 @@ case web(url: URL, bearerToken: String?)
 public static func == (a: MCPServerConfigEntry.Kind, b: MCPServerConfigEntry.Kind) -> Bool
 public var name: String
 public var kind: MCPServerConfigEntry.Kind
+public var headers: [String : String]
 public var commandLine: String?
 public static func == (a: MCPServerConfigEntry, b: MCPServerConfigEntry) -> Bool
 public enum MCPServerConfigPaste
@@ -2090,7 +2331,7 @@ public static func == (a: MCPServerConfigPaste.Problem, b: MCPServerConfigPaste.
 @MainActor final public var localServerCrashLimit: Int
 @MainActor final public var localServerCrashWindow: Double
 @MainActor public init(responseLimits: MCPResponseLimits = .default, handlers: MCPClientHandlers = MCPClientHandlers(), versionNegotiation: MCPVersionNegotiation = .auto, liveUpdates: Bool = true)
-@MainActor final public func addServer(url: URL, displayName: String, authType: MCPAuthType = .none, patToken: String? = nil, manualClientID: String? = nil, stayConnected: Bool = true, initialTools: MCPInitialTools = .none, interactiveSignIn: Bool = true) async -> Result<MCPServerState, MCPServerError>
+@MainActor final public func addServer(url: URL, displayName: String, authType: MCPAuthType = .none, patToken: String? = nil, manualClientID: String? = nil, headers: [String : String?]? = nil, stayConnected: Bool = true, initialTools: MCPInitialTools = .none, interactiveSignIn: Bool = true) async -> Result<MCPServerState, MCPServerError>
 @MainActor final public func reconnect(_ id: MCPServerID) async -> Result<MCPServerState, MCPServerError>
 @MainActor final public func activate(_ id: MCPServerID) async -> Result<MCPServerState, MCPServerError>
 @MainActor final public func isLive(_ id: MCPServerID) -> Bool
@@ -2165,6 +2406,7 @@ public var excludedTools: Set<String>
 public var addedAt: Date?
 public var excludedResources: Set<String>
 public var stdio: MCPStdioLaunch?
+public var customHeaderNames: [String]
 public var toolPrefix: String?
 public var trustedToolsDigest: String?
 public var acceptedTools: [MCPToolDescriptor]?
@@ -2172,6 +2414,9 @@ public var acceptedServerName: String?
 public var serverName: String?
 public var pendingDrift: ToolDrift?
 public var heldTools: Set<String>
+public var acceptedResources: [MCPResourceDescriptor]?
+public var acceptedResourceTemplates: [MCPResourceTemplateDescriptor]?
+public var heldResources: Set<String>
 public var toolsListedAt: Date?
 public var toolsChangedSinceTrusted: Bool
 public func encode(to encoder: any Encoder) throws
@@ -2362,7 +2607,10 @@ public var excludedResources: Set<String>
 public var acceptedTools: [MCPToolDescriptor]?
 public var acceptedServerName: String?
 public var pendingDrift: ToolDrift?
+public var acceptedResources: [MCPResourceDescriptor]?
+public var acceptedResourceTemplates: [MCPResourceTemplateDescriptor]?
 public var stdio: MCPStdioLaunch?
+public var customHeaderNames: [String]
 public var toolPrefix: String?
 public var addedAt: Date?
 public init(id: MCPServerID, url: URL, displayName: String, authType: MCPAuthType = .none, manualClientID: String? = nil, enabled: Bool = true, tools: [MCPToolDescriptor] = [], resources: [MCPResourceDescriptor] = [], trust: MCPServerTrust = .untrusted, toolApproval: ToolApproval? = nil, toolApprovals: [String : ToolApproval] = [:], excludedTools: Set<String> = [], acceptedTools: [MCPToolDescriptor]? = nil, pendingDrift: ToolDrift? = nil)
@@ -2435,6 +2683,7 @@ public let parameters: GenerationSchema
 public var toolOrigin: ToolOrigin
 public init(descriptor: MCPToolDescriptor, manager: MCPServerManager, serverDisplayName: String? = nil) throws
 nonisolated public func call(arguments: GeneratedContent) async throws -> String
+public static func convertToMCPArguments(_ content: GeneratedContent) -> [String : MCPValue]
 public typealias Arguments = GeneratedContent
 public typealias Output = String
 public struct MCPFileBackedOutput : Sendable, Equatable
@@ -2530,6 +2779,7 @@ public static let pcc: ModelID
 public static func == (a: ModelID, b: ModelID) -> Bool
 public func hash(into hasher: inout Hasher)
 public var hashValue: Int
+public var parameterBillions: Double?
 public protocol ModelProvider : Sendable
 public static var scheme: String { get }
 public var scheme: String { get }
@@ -2542,6 +2792,7 @@ public var advertisedModels: [ModelID] { get }
 public func turnArtifacts(in transcript: Transcript) -> TurnArtifacts
 public func waitUntilCallsEnd(conversation: String) async
 public func contextWindow(for id: ModelID) async -> Int?
+public var watchesGenerations: Bool { get }
 public struct TurnArtifacts : Sendable, Equatable
 public var serverToolActivities: [ServerToolActivity]
 public var citations: [Citation]
@@ -2555,6 +2806,7 @@ public var advertisedModels: [ModelID]
 public func turnArtifacts(in transcript: Transcript) -> TurnArtifacts
 public func waitUntilCallsEnd(conversation: String) async
 public func contextWindow(for id: ModelID) async -> Int?
+public var watchesGenerations: Bool
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
 @MainActor final public func register(decision provider: any DecisionProvider) throws
 @MainActor final public func replace(decision provider: any DecisionProvider)
@@ -3034,6 +3286,7 @@ public var repetitionContextSize: Int?
 public var prefillStepSize: Int?
 public var maxModelCallsPerTurn: Int?
 public var bypassPromptCache: Bool
+public var thinkingBudget: Int?
 public init(webSearch: Bool = false, webSearchMaxUses: Int? = nil, webSearchAllowedDomains: [String] = [], webSearchBlockedDomains: [String] = [], effort: Effort? = nil, temperature: Double? = nil, topP: Double? = nil, maxOutputTokens: Int? = nil, userLocation: UserLocation? = nil, seed: UInt64? = nil, topK: Int? = nil, minP: Double? = nil, repetitionPenalty: Double? = nil, repetitionContextSize: Int? = nil, prefillStepSize: Int? = nil, maxModelCallsPerTurn: Int? = nil, bypassPromptCache: Bool = false)
 public var serverTools: Set<ServerTool>
 public func merged(onto base: SessionOptions) -> SessionOptions
@@ -3112,6 +3365,30 @@ public func owns(_ id: ModelID) -> Bool
 public func contextWindow(for id: ModelID) async -> Int?
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func availability(for id: ModelID) -> ModelAvailability
+public enum Connector : String, CaseIterable, Sendable
+case calendar
+case reminders
+case contacts
+case location
+public init?(rawValue: String)
+public typealias AllCases = [Connector]
+nonisolated public static var allCases: [Connector]
+public var rawValue: String
+public struct ConnectorAccessResult : Sendable
+public var granted: Bool
+public var error: String?
+public var needsSystemSettings: Bool
+public var restricted: Bool
+public typealias Connectors = SystemPermissions
+public enum SystemPermissions
+public static var calendarStore: EKEventStore
+public static var remindersStore: EKEventStore
+public static var contactStore: CNContactStore
+public static func status(_ connector: Connector) -> (authorized: Bool, restricted: Bool)
+public static func isAuthorized(_ connector: Connector) -> Bool
+public static func requestAccess(_ connector: Connector) async -> ConnectorAccessResult
+public static func isRestricted(_ connector: Connector) -> Bool
+public static func openSystemSettings(for connector: Connector)
 public struct SystemToolMatcher : ToolMatcher
 public let maxSources: Int
 public let maxTools: Int
@@ -3195,6 +3472,22 @@ public func encode(to encoder: any Encoder) throws
 public var name: String
 public protocol ImpactRatedTool : Tool
 public var impact: ToolImpact { get }
+public struct ToolStatusText : Codable, Sendable, Equatable
+public var doing: String
+public var done: String
+public init(doing: String, done: String)
+public static func == (a: ToolStatusText, b: ToolStatusText) -> Bool
+public func encode(to encoder: any Encoder) throws
+public init(from decoder: any Decoder) throws
+public protocol ToolStatusTextProviding : Tool
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public struct ToolTarget : Sendable, Equatable
+public let id: String
+public let label: String
+public init(id: String, label: String)
+public static func == (a: ToolTarget, b: ToolTarget) -> Bool
+public protocol TargetResolvingTool : Tool
+public func targets(for arguments: GeneratedContent) async -> [ToolTarget]?
 public struct CallImpact : Sendable, Equatable
 public let impact: ToolImpact
 public let reason: String
@@ -3215,12 +3508,16 @@ public let userText: String
 public let toolResultText: String
 public let imageText: String
 public let imagesUnread: Bool
+public var approvedTargets: [ToolTarget]?
 public init(userText: String, toolResultText: String, imageText: String = "", imagesUnread: Bool = false)
 public func isSourced(_ text: String) -> Bool
 public func echoesToolCall(names: [String], arguments: GeneratedContent?) -> Bool
 public func carriedContent(in arguments: GeneratedContent?, minimumLength: Int = 40) -> String?
 public enum ContentFrame
-public static func wrap(_ text: String, source: String) -> String
+public static let noteSeparator: String
+public static func wrap(_ text: String, source: String, toolNotes: Bool = false) -> String
+public static func plain(_ text: String) -> String
+public static func withoutNoteSeparator(_ text: String) -> String
 public static func neutralize(_ text: String) -> String
 public enum LinkSource : String, Sendable, Codable, Equatable
 case user
@@ -3271,6 +3568,7 @@ public var stillRunningSeconds: Int?
 public var sourceName: String?
 public var impact: ToolImpact?
 public var serverTrusted: Bool?
+public var statusText: ToolStatusText?
 public typealias ID = String
 public protocol ToolConfirmationChannel : Sendable
 public func requestDecision(for call: PendingToolCall) async -> Bool
@@ -3288,6 +3586,7 @@ case toolAdded
 case toolRemoved
 case descriptionChanged
 case parameterDescriptionChanged
+case schemaTextChanged
 case optionalParameterAdded
 case requiredParameterAdded
 case parameterRemoved
@@ -3299,15 +3598,19 @@ case impactLowered
 case outputSchemaChanged
 case serverIdentityChanged
 case shadowing
+case resourceAdded
+case resourceRemoved
+case resourceTextChanged
 public init?(rawValue: String)
 public typealias AllCases = [ToolChange.Kind]
 nonisolated public static var allCases: [ToolChange.Kind]
 public var rawValue: String
 public let kind: ToolChange.Kind
 public let tool: String?
+public let resource: String?
 public let detail: String
 public let action: DriftAction
-public init(kind: ToolChange.Kind, tool: String?, detail: String, action: DriftAction = .askNow)
+public init(kind: ToolChange.Kind, tool: String?, resource: String? = nil, detail: String, action: DriftAction = .askNow)
 public static func == (a: ToolChange, b: ToolChange) -> Bool
 public func encode(to encoder: any Encoder) throws
 public init(from decoder: any Decoder) throws
@@ -3396,8 +3699,10 @@ public func scoreSources(_ need: String, sources: [SelectableSource]) async thro
 public func scoreTools(_ need: String, sources: [SelectableSource]) async throws -> [ToolRef.Source : ToolScores]
 public var name: String { get }
 public func scoreAdditions(_ need: String, earlierPrompts: [String], inUse: [SelectableSource], sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]?
+public func scoreSources(_ need: String, previous: String?, sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]
 public var name: String
 public func scoreAdditions(_ need: String, earlierPrompts: [String], inUse: [SelectableSource], sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]?
+public func scoreSources(_ need: String, previous: String?, sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]
 public struct KeywordToolMatcher : ToolMatcher
 public init()
 public var name: String
@@ -3406,8 +3711,23 @@ public func scoreTools(_ need: String, sources: [SelectableSource]) async throws
 public struct DecisionToolMatcher : ToolMatcher
 public typealias Decide = @Sendable (DecisionState, [DecisionQuestion]) async throws -> Decision
 public let name: String
-public init(limits: DecisionLimits = DecisionLimits(maxQuestions: 64, maxChoiceCriteria: 26, maxScoreLevels: 10), keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800, name: String = "decision", decide: @escaping DecisionToolMatcher.Decide)
-@MainActor public init(lab: LocalLMLab, route: RouteName, keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800)
+public let calibration: DecisionCalibration
+public let calibratesToolChoice: Bool
+public let asksPluginsForTools: Bool
+public let asksWhichSource: Bool
+public static let whichSourceQuestion: String
+public let readsPreviousMessage: Bool
+public static let whichSourceNone: String
+public init(limits: DecisionLimits = DecisionLimits(maxQuestions: 64, maxChoiceCriteria: 26, maxScoreLevels: 10), keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800, name: String = "decision", calibration: DecisionCalibration = .none, calibratesToolChoice: Bool = false, asksPluginsForTools: Bool = false, asksWhichSource: Bool = true, readsPreviousMessage: Bool = true, decide: @escaping DecisionToolMatcher.Decide)
+public static let fittedCalibrations: [ModelID : DecisionCalibration]
+public var recommendedSourceThreshold: Double?
+public var recommendsAdditionCheck: Bool
+@MainActor public init(lab: LocalLMLab, route: RouteName, keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800, calibration: DecisionCalibration? = nil)
+public static func topicQuestion(_ topic: String) -> String
+public static func additionQuestion(_ question: String) -> String
+public static func topicAdditionQuestion(_ topic: String) -> String
+public func scoreSources(_ need: String, previous: String?, sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]
+public static func withPrevious(_ latest: String, _ previous: String) -> String
 public func scoreSources(_ need: String, sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]
 public func scoreTools(_ need: String, sources: [SelectableSource]) async throws -> [ToolRef.Source : ToolScores]
 public func scoreAdditions(_ need: String, earlierPrompts: [String], inUse: [SelectableSource], sources: [SelectableSource]) async throws -> [ToolRef.Source : Double]?
@@ -3457,6 +3777,8 @@ public init?(rawValue: String)
 public typealias AllCases = [PluginPermission]
 nonisolated public static var allCases: [PluginPermission]
 public var rawValue: String
+public func asking(_ question: String) -> CapabilityCard
+public func choosing(_ option: String) -> CapabilityCard
 public struct CapabilityCard : Sendable, Equatable
 public var summary: String
 public var fileTypes: [UniformTypeIdentifiers::UTType]
@@ -3466,9 +3788,19 @@ public var essentialTools: [String]
 public var names: [String]
 public var nameFolders: [URL]
 public var namedByRequests: Bool
-public init(summary: String, fileTypes: [UniformTypeIdentifiers::UTType] = [], keywords: [String] = [], handlesWebLinks: Bool = false, essentialTools: [String] = [], names: [String] = [], nameFolders: [URL] = [], namedByRequests: Bool = false)
+public var deciderTopic: String?
+public var deciderQuestion: String?
+public var deciderOption: String?
+public init(summary: String, fileTypes: [UniformTypeIdentifiers::UTType] = [], keywords: [String] = [], handlesWebLinks: Bool = false, essentialTools: [String] = [], names: [String] = [], nameFolders: [URL] = [], namedByRequests: Bool = false, deciderTopic: String? = nil)
 public static func mostSpecific(_ cards: [CapabilityCard], for type: UniformTypeIdentifiers::UTType) -> [Int]
 public static func == (a: CapabilityCard, b: CapabilityCard) -> Bool
+public struct ToolOptionGroup : Sendable, Equatable
+public let id: String
+public let tools: [String]
+public let triggers: [String]
+public init(id: String, tools: [String], triggers: [String])
+public func isPicked(by text: String) -> Bool
+public static func == (a: ToolOptionGroup, b: ToolOptionGroup) -> Bool
 public protocol ToolPlugin : Sendable
 public var id: PluginID { get }
 public var displayName: String { get }
@@ -3478,6 +3810,10 @@ public func makeTools() -> [any Tool]
 public var defaultApproval: ToolApproval { get }
 public var runsExternalPrograms: Bool { get }
 public var returnsUntrustedContent: Bool { get }
+public var optionGroups: [ToolOptionGroup] { get }
+public func makeTools(groups: Set<String>) -> [any Tool]
+public var optionGroups: [ToolOptionGroup]
+public func makeTools(groups: Set<String>) -> [any Tool]
 public var runsExternalPrograms: Bool
 public var returnsUntrustedContent: Bool
 public var requiredPermissions: Set<PluginPermission>
@@ -3522,7 +3858,8 @@ public struct ToolRequest : Sendable, Equatable, Codable
 public var need: String
 public var added: [ToolRef]
 public var forNextMessage: Bool
-public init(need: String, added: [ToolRef], forNextMessage: Bool = false)
+public var alreadyOffered: [ToolRef]
+public init(need: String, added: [ToolRef], forNextMessage: Bool = false, alreadyOffered: [ToolRef] = [])
 public init(from decoder: any Decoder) throws
 public static func == (a: ToolRequest, b: ToolRequest) -> Bool
 public func encode(to encoder: any Encoder) throws
@@ -3613,6 +3950,8 @@ public var calledLastTurn: Set<String>
 public var canRequestTools: Bool
 public var toolRequests: [ToolRequest]
 public var addedMidChat: [String]
+public var optionGroups: [PluginID : [String]]
+public var optionGroupsAdded: [PluginID : [String]]
 public var workspacesNow: [String]?
 public var workspacesNote: String?
 public var changedMidChat: [String]
@@ -3620,6 +3959,7 @@ public var heldForReview: [String]
 public var heldForReviewNote: String?
 public var changedToolsNote: String?
 public var newToolsNote: String?
+public var requestedToolsNote: String?
 public var heldBackNote: String?
 public var noToolsNote: String?
 public static func == (a: ToolPreparation, b: ToolPreparation) -> Bool
@@ -3686,6 +4026,22 @@ public mutating func record(offered: [ToolRef], reasons: [ToolRef : ToolSelectio
 public mutating func noteRan(_ ran: Set<ToolRef>)
 public static func == (a: ToolHistory, b: ToolHistory) -> Bool
 public func encode(to encoder: any Encoder) throws
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText?
 public struct TurnRoomReport : Sendable, Equatable, Codable
 public var callsRun: Int
 public var callsNotRun: Int
@@ -3697,6 +4053,19 @@ public func note(assistant: String?) -> String?
 public static func == (a: TurnRoomReport, b: TurnRoomReport) -> Bool
 public func encode(to encoder: any Encoder) throws
 public init(from decoder: any Decoder) throws
+public enum WatchedGeneration
+public struct Progress : Sendable
+public var content: String
+public var inputTokens: Int?
+public var outputTokens: Int?
+public var metrics: [String : String]
+public struct Outcome : Sendable
+public var content: String
+public var inputTokens: Int?
+public var outputTokens: Int?
+public var metrics: [String : String]
+public var stop: GenerationStop?
+public static func run(_ session: LanguageModelSession, to prompt: Prompt, options: GenerationOptions = GenerationOptions(), watch: GenerationWatch, providerWatches: Bool = false, progress: (@Sendable (WatchedGeneration.Progress) async -> Void)? = nil) async throws -> WatchedGeneration.Outcome
 public struct WeatherTool : Tool
 public static let defaultDescription: String
 public let name: String
@@ -3860,11 +4229,21 @@ public var matches: [WorkspaceAccess.SearchMatch]
 public var skippedTooLarge: [String]
 public var scanBudgetExhausted: Bool
 public var hitResultCap: Bool
+public var counts: [WorkspaceAccess.FileCount]
+public var filesIncluded: Int
 public static func == (a: WorkspaceAccess.SearchResult, b: WorkspaceAccess.SearchResult) -> Bool
 public func encode(to encoder: any Encoder) throws
 public init(from decoder: any Decoder) throws
-@concurrent public static func search(in root: URL, query: String, isRegex: Bool = false, ignoringCase: Bool = false, include: String? = nil, maxResults: Int = 200, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.SearchResult
+public struct FileCount : Codable, Sendable, Equatable
+public var path: String
+public var count: Int
+public static func == (a: WorkspaceAccess.FileCount, b: WorkspaceAccess.FileCount) -> Bool
+public func encode(to encoder: any Encoder) throws
+public init(from decoder: any Decoder) throws
+@concurrent public static func search(in root: URL, query: String, isRegex: Bool = false, ignoringCase: Bool = false, include: String? = nil, maxResults: Int = 200, countOnly: Bool = false, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.SearchResult
 @concurrent public static func tree(in root: URL, subpath: String? = nil, maxDepth: Int = 2) async throws -> String
+@concurrent public static func lineCount(in root: URL, path: String, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> (lines: Int, complete: Bool)
+@concurrent public static func readFileTail(in root: URL, path: String, count: Int, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> String
 @concurrent public static func readFileRange(in root: URL, path: String, offset: Int, limit: Int, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> String
 public enum WorkspaceAccess
 public struct WorkspaceError : Error
@@ -3881,6 +4260,7 @@ public static var maxReadCharacters: Int
 @concurrent public static func readFile(in root: URL, path: String, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> String
 @concurrent public static func writeFile(in root: URL, path: String, contents: String, overwrite: Bool = false, append: Bool = false, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func editFile(in root: URL, path: String, oldString: String, newString: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
+@concurrent public static func editFileMatching(in root: URL, path: String, pattern: String, template: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> Int
 public struct TextEdit : Sendable, Equatable
 public var oldString: String
 public var newString: String
@@ -4184,6 +4564,20 @@ public static func == (a: MLXCachedSnapshot, b: MLXCachedSnapshot) -> Bool
 public func snapshots(for repoID: String) -> [MLXCachedSnapshot]
 public func removeSnapshot(_ repoID: String, revision: String) throws -> Int64
 public static func stopGenerating() async
+public struct MTPDraftSpec : Sendable, Equatable
+public var headRepoID: String
+public init(headRepoID: String)
+public static func == (a: MTPDraftSpec, b: MTPDraftSpec) -> Bool
+public struct MLXCallSpeed : Sendable, Equatable
+public let generationTokens: Int
+public let tokensPerSecond: Double
+public let draftsProposed: Int?
+public let draftsAccepted: Int?
+public let rounds: Int?
+public var acceptedShare: Double?
+public static func == (a: MLXCallSpeed, b: MLXCallSpeed) -> Bool
+public static var lastMTPReport: String?
+public static var lastCallSpeed: MLXCallSpeed?
 public struct MLXPinOverride : Sendable, Equatable
 public var base: String
 public var revision: String
@@ -4239,15 +4633,23 @@ public var residencyEventStream: AsyncStream<ResidencyEvent>?
 public func effectivePin(for repoID: String) -> MLXPin?
 public func buildTimePin(for repoID: String) -> String?
 public func pairDraftModel(_ spec: SpeculativeDecodingSpec?, with baseRepoID: String)
+public func pairMTPHead(_ spec: MTPDraftSpec?, with baseRepoID: String)
+public func setPromptLookup(_ spec: PromptLookupSpec?, for baseRepoID: String)
 public func pairAdapter(_ spec: AdapterSpec?, with baseRepoID: String)
 public var advertisedModels: [ModelID]
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
+public func declaresToolsInline(for id: ModelID) -> Bool
 public func promptCapacity(for id: ModelID) -> MLXPromptCapacity?
 public func promptCacheStatus(for id: ModelID) -> MLXPromptCacheModelStatus
 public func checkPromptCache(for id: ModelID) async -> MLXPromptCacheModelStatus
 public func recordPromptCacheVerification(for id: ModelID, passed: Bool, note: String = "")
 public func availability(for id: ModelID) -> ModelAvailability
+public func contextWindow(for id: ModelID) async -> Int?
+public var watchesGenerations: Bool
+public static let maxReportedWindow: Int
+public static let testedWindows: [String : Int]
+public static func windowCap(for repoID: String) -> Int
 public func waitUntilCallsEnd(conversation: String) async
 public func prewarm(_ id: ModelID) async
 public var installed: [InstalledModel]
@@ -4258,6 +4660,7 @@ public func validate(_ repoID: String) async throws -> PreflightResult
 public func capabilityProbe(_ id: ModelID) async -> ModelCapabilityReport
 public func remove(_ id: ModelID) throws
 public func unloadResident(_ id: ModelID, reason: String = "idleTimeout") async
+public func unloadBeforeNextLoad(_ id: ModelID)
 public func unloadAllResident(reason: String = "idleTimeout") async
 public protocol MLXModelTrustPolicy : Sendable
 public func evaluate(repoID: String) async -> MLXModelTrustDecision
@@ -4414,10 +4817,13 @@ public let repoID: String
 public let promptTokens: Int
 public let modelCall: Int
 public let startedAt: Date
+public var readTokens: Int
 public init(repoID: String, promptTokens: Int, modelCall: Int, startedAt: Date)
 public static func == (a: MLXPrefillActivity, b: MLXPrefillActivity) -> Bool
 public enum MLXPrefillMonitor
 public static var active: [MLXPrefillActivity]
+public enum MLXActivityMonitor
+public static var now: String?
 public struct MLXPromptCapacity : Sendable, Equatable
 public let contextWindow: Int?
 public let gpuLimitBytes: Int
@@ -4430,6 +4836,16 @@ public let maxKeptTokens: Int?
 public static func from(config: [String : Any], gpuLimitBytes: Int, weightsBytes: Int, defaultChunk: Int = 512) -> MLXPromptCapacity
 public var memoryBound: Bool
 public static func == (a: MLXPromptCapacity, b: MLXPromptCapacity) -> Bool
+public struct PromptLookupSpec : Sendable, Equatable
+public var maxDraftTokens: Int
+public var minimumNewCharacters: Int
+public init(maxDraftTokens: Int = 8, minimumNewCharacters: Int = 1_500)
+public static func == (a: PromptLookupSpec, b: PromptLookupSpec) -> Bool
+public enum MLXSpeedMeter
+public static var isLive: Bool
+public static func latest(for repoID: String) -> LiveCallSpeed?
+public static var latest: LiveCallSpeed?
+public static var isDebugBuild: Bool
 public struct MLXSupplyChainPolicy : Sendable
 public var verification: MLXWeightVerification
 public var trustPolicy: (any MLXModelTrustPolicy)?
@@ -4454,6 +4870,12 @@ public static let speculativeRounds: String
 public static let residentMemoryBytes: String
 public static let peakMemoryBytes: String
 public static let gpuMemoryLimitBytes: String
+public static let cacheMemoryBytes: String
+public static let kvGrowthStep: String
+public static let systemFreeBytes: String
+public static let systemCompressedBytes: String
+public static let systemSwapins: String
+public static let systemPageins: String
 public enum MLXWeightVerification : Sendable, Equatable
 case enabled
 case disabled
@@ -4689,15 +5111,17 @@ public func update() async
 public init(
 public init(_ name: String, detail: String? = nil, help: String? = nil)
 public init(_ text: String, dismiss: @escaping () -> Void)
-public init(_ text: String, retry: (() -> Void)?, dismiss: @escaping () -> Void)
+public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void)
 public init(access: Binding<Workspace.Access>)
 public init(apiKey: Binding<String>, onCommit: @escaping () -> Void = {})
 public init(body: Font, text: Color, lineSpacing: CGFloat, listSpacing: CGFloat, inlineCode: Font,
 public init(card: ChatCard, controller: ChatController,
+public init(continuation: ChatContinuation, open: ((UUID) -> Void)? = nil)
 public init(controller: ChatController, developer: Bool = false, toolDetail: ChatToolDetail = .plain,
 public init(controller: ChatController, isEnabled: Bool = true, acceptedTypes: [UTType] = Self.standardTypes,
 public init(core: MCPServerManager)
 public init(current: String, available: String, changes: [ModelFileChange] = [])
+public init(drafts: Binding<[MCPHeaderDraft]>, authType: MCPAuthType = .none)
 public init(fallbackTimeout: Duration = .seconds(120))
 public init(header: [String], rows: [[String]])
 public init(info: TurnInfo, developer: Bool = false)
@@ -4708,6 +5132,7 @@ public init(manager: MCPServerManagerObservable, toolsMode: ToolsMode = .static,
 public init(model: ModelUpdateModel) { self.model = model }
 public init(model: ModelVersionsModel) { self.model = model }
 public init(modelId: String, ok: Bool, detail: String)
+public init(name: String = "", value: String = "", saved: Bool = false)
 public init(name: String, checking: Bool, check: @escaping () -> Void, dismiss: @escaping () -> Void)
 public init(name: String, domain: String, signIn: @escaping () -> Void, dismiss: @escaping () -> Void)
 public init(name: String, drift: ToolDrift, review: @escaping (_ accept: Bool) -> Void)
@@ -4727,6 +5152,7 @@ public init(revision: String, isCurrent: Bool, isComplete: Bool = true, freesByt
 public init(role: String = "Model", repoID: String, expectedRevision: String? = nil, validates: Bool = true)
 public init(sendWithoutIt: @escaping () -> Void, addToolSource: @escaping () -> Void, cancel: @escaping () -> Void)
 public init(serverName: String, onCancel: @escaping () -> Void)
+public init(speed: LiveCallSpeed?, modelName: String? = nil, debugBuild: Bool = false)
 public init(store: ConversationStore, selection: UUID?, open: @escaping (UUID) -> Void, delete: @escaping (UUID) -> Void,
 public init(systemImage: String? = "bubble.left.and.text.bubble.right", title: String = "What can I help with?",
 public init(text: String, limit: Int? = nil)
@@ -4737,6 +5163,7 @@ public init(url: URL, height: CGFloat)
 public init(workspace: SavedWorkspace, isDefault: Bool, isAvailable: Bool, actions: WorkspaceSettingsActions)
 public let call: PendingToolCall
 public let core: MCPServerManager
+public let id = UUID()
 public let id: UUID
 public let info: TurnInfo?
 public let isLast: Bool
@@ -4753,19 +5180,24 @@ public private(set) var message: String?
 public private(set) var rollbackRevision: String?
 public private(set) var state: State = .idle
 public private(set) var versions: [ModelVersionRow] = []
+public static func change(_ drafts: [MCPHeaderDraft]) -> [String: String?]
 public static func fromPasteboard(_ pasteboard: NSPasteboard, images: Bool = true) -> [URL]
 public static func inline(_ text: String, style: MarkdownStyle = .standard) -> AttributedString
 public static func isImage(_ name: String) -> Bool
 public static func longInsertion(from old: String, to new: String, limit: Int) -> (inserted: String, remaining: String)?
 public static func parse(_ text: String) -> [MarkdownBlock]
+public static func problem(_ drafts: [MCPHeaderDraft], authType: MCPAuthType) -> String?
 public static func saveImported(_ data: Data, filename: String) -> URL?
 public static func savePDF(_ data: Data) -> URL?
 public static func savePNG(_ data: Data) -> URL?
 public static func saveText(_ text: String) -> URL?
+public static func saved(_ names: [String]) -> [MCPHeaderDraft] { names.map { MCPHeaderDraft(name: $0, saved: true) } }
 public static func seconds(_ milliseconds: Double) -> String
 public static func splitCommand(_ line: String) -> [String]
 public static func title(_ access: Workspace.Access) -> String
 public static func unableToRun(_ message: String) -> ProviderTestOutcome
+public static func values(_ drafts: [MCPHeaderDraft]) -> [String: String]
+public static let minimumSize = CGSize(width: 300, height: 270)
 public static let standard = MarkdownStyle(
 public static var standardTypes: [UTType]
 public struct AIModelsSettingsView: View
@@ -4775,6 +5207,7 @@ public struct ChatAttachmentThumbnail: View
 public struct ChatCardFrame<Content: View>: View
 public struct ChatCardView<Custom: View>: View
 public struct ChatComposer<Banner: View, Leading: View, ModelLabel: View>: View
+public struct ChatContinuationHeader: View
 public struct ChatEmptyStateView: View
 public struct ChatModelLabel: View
 public struct ChatNoticeView: View
@@ -4787,7 +5220,10 @@ public struct ClarifyCardView: View
 public struct ClaudeAuthField: View
 public struct EmptyReplyCardView: View
 public struct FileCardView: View
+public struct LiveSpeedView: View
 public struct MCPElicitationPrompt: Identifiable, Sendable
+public struct MCPHeaderDraft: Identifiable, Equatable, Sendable
+public struct MCPHeaderFields: View
 public struct MCPOAuthWaitingView: View
 public struct MCPPromptsView: View
 public struct MCPResourcesView: View
@@ -4852,6 +5288,7 @@ public var freesBytes: Int64
 public var hasFailed: Bool { [validate, download, pin].contains { if case .failed = $0 { true } else { false } } }
 public var hasFailed: Bool { items.contains { $0.hasFailed } }
 public var hasStarted: Bool { items.contains { $0.validate != .pending } }
+public var headers: [String: String] = [:]
 public var headingSizes: (CGFloat, CGFloat, CGFloat)
 public var id: String { modelId }
 public var id: String { path }
@@ -4893,6 +5330,7 @@ public var request: ModelOnboardingRequest
 public var results: [ModelResult]
 public var revision: String
 public var role: String
+public var saved: Bool
 public var scheme: String
 public var setAccess: (Workspace.Access) -> Void
 public var setDefault: (Bool) -> Void
@@ -4914,6 +5352,7 @@ public var url: URL
 public var validate: @Sendable (String) async throws -> PreflightResult?
 public var validate: ModelOnboardingStepState = .pending
 public var validates: Bool
+public var value: String
 public var webSearchEnabled: Bool
 public var webSearchSupported: Bool
 static func new(_ kind: RemoteProviderKind) -> RemoteProviderDraft
@@ -5131,4 +5570,302 @@ public var storedVersions: Set<String> { Set(index.size.keys) }
 public var teardownTimeout: Duration
 public var updateModelContext: @MainActor (_ content: [MCPValue], _ structuredContent: MCPValue?) -> Void
 public var widgetChanged: Bool
+```
+
+## LocalLMLabSDKTools
+
+> Ships as SOURCE, like Components (new in 3.1) — a grep of the public declarations in
+> `Tools/Sources/`, not a compiler-derived interface.
+
+```swift
+public enum CalendarGroup: String, CaseIterable, Sendable
+public enum ContactGroup: String, CaseIterable, Sendable
+public enum Kind: Sendable, Equatable
+public enum OptionChange<Value: Sendable>: Sendable
+public enum ReminderGroup: String, CaseIterable, Sendable
+public enum SystemTools
+public enum Timing: String, Codable, Sendable
+public enum Tool: Sendable, Hashable
+public func adding(_ options: CalendarOption...) -> CalendarOptions
+public func adding(_ options: ContactOption...) -> ContactOptions
+public func adding(_ options: ReminderOption...) -> ReminderOptions
+public func bool(_ name: String) -> Bool?
+public func call(arguments: Arguments) async throws -> String
+public func callImpact(for arguments: GeneratedContent) -> CallImpact?
+public func change(_ name: String) -> OptionChange<String>
+public func changeList(_ name: String) -> OptionChange<[String]>
+public func currentLocation() async -> LocationSummary?
+public func int(_ name: String) -> Int?
+public func ints(_ name: String) -> [Int]?
+public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error)
+public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation])
+public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {}
+public func makeTools() -> [any Tool] { [ClockTool()] }
+public func makeTools() -> [any Tool] { [GetCurrentLocationTool()] }
+public func makeTools() -> [any Tool] { [WeatherTool()] }
+public func makeTools() -> [any Tool] { makeTools(groups: []) }
+public func makeTools(groups: Set<String>) -> [any Tool]
+public func makeTools(groups: Set<String>) -> [any Tool] { ContactTools(groups: groups, options: options).tools() }
+public func makeTools(groups: Set<String>) -> [any Tool] { ReminderTools(groups: groups, options: options).tools() }
+public func removing(_ groups: CalendarGroup...) -> CalendarOptions
+public func removing(_ groups: ContactGroup...) -> ContactOptions
+public func removing(_ groups: ReminderGroup...) -> ReminderOptions
+public func statusText(for arguments: GeneratedContent?) -> ToolStatusText? { ToolStatusTexts.builtIn[name] }
+public func string(_ name: String) -> String?
+public func strings(_ name: String) -> [String]?
+public init() {}
+public init(_ message: String) { self.message = message }
+public init(currentGivenName: String, currentFamilyName: String? = nil, card: Int? = nil)
+public init(currentGivenName: String, currentFamilyName: String? = nil, newGivenName: String? = nil, newFamilyName: String? = nil, newOrganization: String? = nil, newPhoneNumbers: [String]? = nil, newEmails: [String]? = nil,
+public init(days: Int? = nil, from: String? = nil)
+public init(days: Int? = nil, status: String? = nil)
+public init(description: String? = nil)
+public init(givenName: String, familyName: String? = nil, organization: String? = nil, phoneNumbers: [String]? = nil, emails: [String]? = nil,
+public init(id: String, tools: Set<Tool>, arguments: [OptionArgument], triggers: [String], covers: Set<CalendarGroup> = [],
+public init(id: String, tools: Set<Tool>, arguments: [OptionArgument], triggers: [String], covers: Set<ReminderGroup> = [],
+public init(id: String, tools: Set<Tool>, arguments: [OptionArgument], triggers: [String], keys: [String] = [],
+public init(limit: Int? = nil)
+public init(location: String)
+public init(query: String, limit: Int? = nil)
+public init(success: Bool, error: String? = nil, note: String? = nil)
+public init(timeZone: String? = nil)
+public init(title: String, currentDate: String, currentTime: String? = nil)
+public init(title: String, currentDate: String, currentTime: String? = nil, newTitle: String? = nil, newDate: String? = nil,
+public init(title: String, currentDate: String? = nil)
+public init(title: String, currentDate: String? = nil, newTitle: String? = nil, newDate: String? = nil, newTime: String? = nil, isCompleted: Bool? = nil)
+public init(title: String, date: String, time: String, durationMinutes: Int? = nil)
+public init(title: String, date: String? = nil, time: String? = nil)
+public internal(set) var added: [CalendarOption] = []
+public internal(set) var added: [ContactOption] = []
+public internal(set) var added: [ReminderOption] = []
+public internal(set) var removed: Set<CalendarGroup> = []
+public internal(set) var removed: Set<ContactGroup> = []
+public internal(set) var removed: Set<ReminderGroup> = []
+public let apply: (@Sendable (ToolArgumentValues, CNMutableContact) throws -> Void)?
+public let apply: (@Sendable (ToolArgumentValues, EKEvent) throws -> Void)?
+public let apply: (@Sendable (ToolArgumentValues, EKReminder) throws -> Void)?
+public let argument: String
+public let arguments: [OptionArgument]
+public let card = CapabilityCard(
+public let card: CapabilityCard
+public let clashesWith: String
+public let covers: Set<CalendarGroup>
+public let covers: Set<ContactGroup>
+public let covers: Set<ReminderGroup>
+public let describe: (@Sendable (CNContact) -> String?)?
+public let describe: (@Sendable (EKEvent) -> String?)?
+public let describe: (@Sendable (EKReminder) -> String?)?
+public let description: String
+public let displayName = "Calendar"
+public let displayName = "Clock"
+public let displayName = "Contacts"
+public let displayName = "Location"
+public let displayName = "Reminders"
+public let displayName = "Weather"
+public let id: PluginID = "locallmlab.calendar"
+public let id: PluginID = "locallmlab.clock"
+public let id: PluginID = "locallmlab.contacts"
+public let id: PluginID = "locallmlab.location"
+public let id: PluginID = "locallmlab.reminders"
+public let id: PluginID = "locallmlab.weather"
+public let id: String
+public let impact: ToolImpact?
+public let keys: [String]
+public let kind: Kind
+public let message: String
+public let name = "addCalendarEvent"
+public let name = "addContact"
+public let name = "addReminder"
+public let name = "deleteCalendarEvent"
+public let name = "deleteContact"
+public let name = "deleteReminder"
+public let name = "getCurrentLocation"
+public let name = "getCurrentTime"
+public let name = "getUpcomingEvents"
+public let name = "getUpcomingReminders"
+public let name = "getWeather"
+public let name = "listContacts"
+public let name = "searchContacts"
+public let name = "updateCalendarEvent"
+public let name = "updateContact"
+public let name = "updateReminder"
+public let name: String
+public let option: String
+public let optionGroups = WeatherGroups.all()
+public let optionGroups: [ToolOptionGroup]
+public let requiredPermissions: Set<PluginPermission> = [.calendar]
+public let requiredPermissions: Set<PluginPermission> = [.contacts]
+public let requiredPermissions: Set<PluginPermission> = [.location]
+public let requiredPermissions: Set<PluginPermission> = [.reminders]
+public let tools: Set<Tool>
+public let triggers: [String]
+public private(set) var lastFetchFailureReason: String?
+public static func addContact(givenName: String, familyName: String, organization: String?, phoneNumbers: [String], emails: [String],
+public static func addEvent(title: String, start: Date, end: Date) -> AddEventResult
+public static func addReminder(title: String, dueDateComponents: DateComponents?) -> AddReminderResult
+public static func all() -> [any ToolPlugin]
+public static func bool(_ name: String, _ description: String) -> OptionArgument { .init(name: name, description: description, kind: .bool) }
+public static func calendar(calendarNames: [String]? = nil, options: CalendarOptions = .standard) -> any ToolPlugin
+public static func cardNumber(of identifier: String, givenName: String, familyName: String?) -> (card: Int, of: Int)?
+public static func choice(_ name: String, _ description: String, _ values: [String]) -> OptionArgument
+public static func clock() -> any ToolPlugin { ClockPlugin() }
+public static func completedReminders(days: Int) async -> [ReminderSummary]
+public static func contacts(options: ContactOptions = .standard) -> any ToolPlugin { ContactsPlugin(options: options) }
+public static func countContacts(givenName: String, familyName: String?) -> Int
+public static func deleteContact(givenName: String, familyName: String?, card: Int? = nil,
+public static func deleteEvent(title: String, onDate: DateComponents, atTime: DateComponents? = nil) -> MutateEventResult
+public static func deleteReminder(title: String, dueDate: DateComponents?) async -> MutateReminderResult
+public static func events(from start: Date, to end: Date) -> [EventSummary]
+public static func hasEvent(titled title: String, on day: Date) -> Bool
+public static func int(_ name: String, _ description: String) -> OptionArgument { .init(name: name, description: description, kind: .int) }
+public static func ints(_ name: String, _ description: String) -> OptionArgument { .init(name: name, description: description, kind: .ints) }
+public static func list(limit: Int) -> [ContactSummary]
+public static func location() -> any ToolPlugin { LocationPlugin() }
+public static func openReminders(days: Int) async -> [ReminderSummary]
+public static func openReminders(titled title: String) async -> [String?]
+public static func reminders(listNames: [String]? = nil, options: ReminderOptions = .standard) -> any ToolPlugin
+public static func search(query: String, limit: Int) -> [ContactSummary]
+public static func standard(files: URL, workspaces: [Workspace], defaultWorkspace: String?, filesPlugin: Bool,
+public static func string(_ name: String, _ description: String) -> OptionArgument { .init(name: name, description: description, kind: .string) }
+public static func strings(_ name: String, _ description: String) -> OptionArgument { .init(name: name, description: description, kind: .strings) }
+public static func timeZone(named name: String) -> TimeZone?
+public static func upcomingEvents(days: Int) -> [EventSummary]
+public static func upcomingReminders(days: Int) async -> [ReminderSummary]
+public static func updateContact(givenName: String, familyName: String?, newGivenName: String?, newFamilyName: String?, newOrganization: String?, newPhoneNumbers: [String]?, newEmails: [String]?,
+public static func updateEvent(title: String, onDate: DateComponents, atTime: DateComponents? = nil, newTitle: String?, newDate: DateComponents?, newTime: DateComponents?, durationMinutes: Int?) -> MutateEventResult
+public static func updateReminder(title: String, dueDate: DateComponents?, newTitle: String?, newDate: DateComponents?, newTime: DateComponents?, isCompleted: Bool?) async -> MutateReminderResult
+public static func validate(calendar options: CalendarOptions) -> [OptionProblem] { options.problems() }
+public static func validate(contacts options: ContactOptions) -> [OptionProblem] { options.problems() }
+public static func validate(reminders options: ReminderOptions) -> [OptionProblem] { options.problems() }
+public static func weather() -> any ToolPlugin { WeatherPlugin() }
+public static let defaultDescription = "Creates a new Contact with a name, and optionally an organization, phone numbers, email addresses and postal addresses. To change someone already in Contacts, use updateContact instead. Every phone number is saved as \"main\" and every email and address as \"home\"; it can't set a birthday, job title or nickname: say plainly what wasn't set."
+public static let defaultDescription = "Creates a new Reminder with a title and an optional due date/time. To change an existing reminder (its due date, time or title), use updateReminder instead. Requires Reminders access to have been granted first. It can't set notes, priority, a repeat, an earlier alert or a list other than the default: if the user asks for one of these, create the reminder without it and say plainly what wasn't set."
+public static let defaultDescription = "Creates a quick Calendar event with a title, date, time, and duration. No invitees are added — solo events only. To move or change an existing event, use updateCalendarEvent instead. Requires Calendar access to have been granted first. It can't set a place, notes, alerts, a repeat or an all-day event, or add to a calendar other than the default: if the user asks for one of these, create the event without it and say plainly what wasn't set."
+public static let defaultDescription = "Lists Calendar events over a range of days: the next N days by default (7, at most 366), or from any date, past or future — title, start/end time, calendar name, and location. Read-only; cannot create, modify, or delete events. Requires Calendar access to have been granted first."
+public static let defaultDescription = "Lists contacts from the user's Contacts, alphabetically by first name (default 50, max 200) — name, organization, phone numbers, and email addresses. Read-only; cannot create, modify, or delete contacts. Requires Contacts access to have been granted first."
+public static let defaultDescription = "Lists the user's reminders and to-dos, open ones (overdue, due over the next N days, or with no due date) or ones completed over the last N days, with title, due date and list name. N defaults to 7, at most 366. Use it to find a reminder before changing or deleting it, or a completed one to mark open again. Read-only; cannot create, modify, or delete reminders. Requires Reminders access to have been granted first."
+public static let defaultDescription = "Looks up the current weather and 7-day forecast for a named location (city, address, or place name). Sends the location to Open-Meteo, a third-party weather service, over the network (and, if its forecast doesn't answer, the place's coordinates to MET Norway's)."
+public static let defaultDescription = "Modifies an existing Calendar event — title and/or date/time/duration. Identify it by its exact title and its current date, both as shown by getUpcomingEvents (not an id). Each new* field is independently optional: provide only the ones you're changing (e.g. newTime alone to reschedule within the same day), and the rest keep their current value. It can't change a place, notes, alerts, the repeat or the calendar, and for a repeating event it changes only the one on currentDate: say so plainly if the user asks for more."
+public static let defaultDescription = "Modifies an existing Contact — name, organization, and/or phone numbers/emails. Call searchContacts or listContacts FIRST, even if the user already said the contact's full name in their request — never split a name from the conversation yourself into currentGivenName/currentFamilyName, since a full name doesn't always split into given/family the way it looks. Use the exact given/family name shown in that tool's output (each contact's \"[given: ..., family: ...]\" fields), not the id and not the full composed name. Each field is independently optional: provide only the ones the user actually asked to change, and never copy a value from one field into another (e.g. never set newFamilyName to the newOrganization value). To add a phone number, email or address alongside the ones the contact has, use addPhoneNumbers, addEmails or addAddresses; newPhoneNumbers, newEmails and newAddresses replace the whole list. When several contacts share the name, searchContacts shows them as \"card 1 of 2\" and so on: pass card for one of them, or allCards to change every one (e.g. when the user says both). New phone numbers are saved as \"main\" and emails and addresses as \"home\"; it can't set a birthday, job title or nickname: say so plainly if the user asks."
+public static let defaultDescription = "Modifies an existing Reminder — title, due date/time, and/or completion status. Identify it by its exact title, as shown by getUpcomingReminders (not an id); include its current due date too if you know it, to disambiguate reminders that share a title. Each new* field is independently optional: provide only the ones you're changing. It can't change notes, priority, the repeat or the list: say so plainly if the user asks."
+public static let defaultDescription = "Permanently deletes an existing Calendar event. Identify it by its exact title and date, both as shown by getUpcomingEvents. This cannot be undone. For a repeating event it deletes only the one on that date."
+public static let defaultDescription = "Permanently deletes an existing Contact. Call searchContacts or listContacts FIRST, even if the user already said the contact's full name in their request — never split a name from the conversation yourself into currentGivenName/currentFamilyName, since a full name doesn't always split into given/family the way it looks. Use the exact given/family name shown in that tool's output (each contact's \"[given: ..., family: ...]\" fields). When several contacts share the name, pass card from \"card N of M\" in that output. This cannot be undone."
+public static let defaultDescription = "Permanently deletes an existing Reminder. Identify it by its exact title, as shown by getUpcomingReminders; include its due date too if you know it, to disambiguate reminders that share a title. This cannot be undone."
+public static let defaultDescription = "Returns the current date and time on this Mac, or in another time zone (give timeZone for a place's local time). Not related to file timestamps."
+public static let defaultDescription = "Returns the user's current location (where the user is now) — a reverse-geocoded place name (when available), latitude, longitude, horizontal accuracy in meters, and when it was fixed. Not continuous tracking; each call takes a fresh, single location reading. Requires Location access to have been granted first."
+public static let defaultDescription = "Searches the user's Contacts by name, phone number or email address and returns matching contacts — name, organization, phone numbers, and email addresses. Only call this when the user is explicitly asking to look up, find, or search for a person in their Contacts — not for spelling, definitions, or other questions that merely contain a capitalized word. Read-only; cannot create, modify, or delete contacts. Requires Contacts access to have been granted first."
+public static let shared = LocationAccess()
+public static var authorizationStatus: CNAuthorizationStatus
+public static var authorizationStatus: EKAuthorizationStatus
+public static var isAuthorized: Bool
+public static var standard: CalendarOptions { CalendarOptions() }
+public static var standard: ContactOptions { ContactOptions() }
+public static var standard: ReminderOptions { ReminderOptions() }
+public struct AddEventResult
+public struct AddReminderResult
+public struct Arguments
+public struct CalendarOption: Sendable
+public struct CalendarOptions: Sendable
+public struct ContactOption: Sendable
+public struct ContactOptions: Sendable
+public struct ContactSummary: Codable
+public struct EventSummary: Codable
+public struct LocationSummary: Codable
+public struct MutateContactResult
+public struct MutateEventResult
+public struct MutateReminderResult
+public struct OptionArgument: Sendable
+public struct OptionError: Error, Sendable, CustomStringConvertible
+public struct OptionProblem: Sendable, Equatable, CustomStringConvertible
+public struct ReminderOption: Sendable
+public struct ReminderOptions: Sendable
+public struct ReminderSummary: Codable, Sendable
+public struct ToolArgumentValues: Sendable
+public var addAddresses: [String]?
+public var addEmails: [String]?
+public var addPhoneNumbers: [String]?
+public var addresses: [String]?
+public var alertMinutes: [Int] = []
+public var allCards: Bool?
+public var authorizationStatus: CLAuthorizationStatus
+public var birthday: String? = nil
+public var calendar: String
+public var calendarItemIdentifier: String
+public var card: Int?
+public var card: Int? = nil
+public var cardsWithName: Int? = nil
+public var changed = 1
+public var completed: String? = nil
+public var currentDate: String
+public var currentDate: String?
+public var currentFamilyName: String?
+public var currentGivenName: String
+public var currentTime: String?
+public var date: String
+public var date: String?
+public var days: Int?
+public var department: String? = nil
+public var description: String { "\"\(argument)\" in \(option) is already in \(clashesWith)" }
+public var description: String { message }
+public var dueDate: String?
+public var durationMinutes: Int?
+public var emailLabels: [String]? = nil
+public var emails: [String]
+public var emails: [String]?
+public var end: String
+public var error: String?
+public var eventIdentifier: String
+public var extras: [String] = []
+public var familyName: String?
+public var from: String?
+public var givenName: String
+public var horizontalAccuracyMeters: Double
+public var identifier: String
+public var identifier: String? = nil
+public var impact: ToolImpact { .destructive }
+public var impact: ToolImpact { .mutate }
+public var impact: ToolImpact { .read }
+public var isAllDay: Bool
+public var isAuthorized: Bool
+public var isCompleted: Bool
+public var isCompleted: Bool?
+public var jobTitle: String? = nil
+public var latitude: Double
+public var limit: Int?
+public var list: String
+public var location: String
+public var location: String?
+public var longitude: Double
+public var name: String
+public var newAddresses: [String]?
+public var newDate: String?
+public var newEmails: [String]?
+public var newFamilyName: String?
+public var newGivenName: String?
+public var newOrganization: String?
+public var newPhoneNumbers: [String]?
+public var newTime: String?
+public var newTitle: String?
+public var nickname: String? = nil
+public var note: String?
+public var notes: String? = nil
+public var organization: String?
+public var phoneLabels: [String]? = nil
+public var phoneNumbers: [String]
+public var phoneNumbers: [String]?
+public var placeName: String?
+public var priority: Int
+public var query: String
+public var repeats: String? = nil
+public var start: String
+public var status: String?
+public var success: Bool
+public var time: String
+public var time: String?
+public var timeZone: String?
+public var timestamp: String
+public var timing: Timing?
+public var title: String
+public var url: String? = nil
+public var urls: [String]? = nil
 ```

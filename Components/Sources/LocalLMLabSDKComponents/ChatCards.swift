@@ -178,7 +178,7 @@ public struct ToolChangesCardView: View {
     }
 
     public var body: some View {
-        cardHeader("\(name) changed \(drift.changes.count) tool\(drift.changes.count == 1 ? "" : "s"): review", systemImage: "exclamationmark.shield")
+        cardHeader("\(name) has \(drift.changes.count) change\(drift.changes.count == 1 ? "" : "s") to review", systemImage: "exclamationmark.shield")
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(drift.changes.enumerated()), id: \.offset) { _, change in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -198,13 +198,15 @@ public struct ToolChangesCardView: View {
 
 // MARK: - Cards before a turn (ComposerIntent)
 
-/// What the user entered in `AddToolSourceCardView`. `token` is set only for `.pat`.
+/// What the user entered in `AddToolSourceCardView`. `token` is set only for `.pat`. `headers`: custom HTTP
+/// headers for the server (an API key in `x-api-key`), for `ChatController.addSource(headers:)`.
 public struct NewToolSource: Sendable {
     public var url: URL
     public var name: String
     public var authType: MCPAuthType
     public var token: String?
     public var trusted: Bool
+    public var headers: [String: String] = [:]
 }
 
 /// The add-tool widget: URL, name, and how it signs in. A token goes only in here,
@@ -220,6 +222,8 @@ public struct AddToolSourceCardView: View {
     @State private var token = ""
     @State private var trusted = false
     @State private var adding = false
+    @State private var headers: [MCPHeaderDraft] = []
+    @State private var showsHeaders = false
 
     enum Auth: String, CaseIterable, Identifiable {
         case automatic = "Sign in if it asks (OAuth)"
@@ -254,6 +258,14 @@ public struct AddToolSourceCardView: View {
             Toggle("Trusted", isOn: $trusted)
         }
         .formStyle(.columns)
+        // Some services take their key in a header of their own (Exa: x-api-key) rather than a sign-in or a token.
+        DisclosureGroup(isExpanded: $showsHeaders) {
+            MCPHeaderFields(drafts: $headers, authType: auth == .token ? .pat : .none)
+                .padding(.top, 4)
+        } label: {
+            Text(headers.isEmpty ? "Headers" : "Headers (\(headers.count))")
+                .help("HTTP headers sent with every request to this server, such as an API key the service wants in a header")
+        }
         Text(trusted
              ? "Trusted: you know where this server comes from (an official one, or one you've tested), so its own labels count — tools it says only read run without asking."
              : "Untrusted until you say otherwise: every tool call asks first, since its labels aren't verified. You can allow single tools, or trust it later.")
@@ -270,13 +282,16 @@ public struct AddToolSourceCardView: View {
                 Task {
                     await add(NewToolSource(url: parsed, name: name.isEmpty ? (parsed.host() ?? "Server") : name,
                                             authType: auth == .token ? .pat : .none, token: auth == .token ? token : nil,
-                                            trusted: trusted))
+                                            trusted: trusted, headers: MCPHeaderDraft.values(headers)))
                     token = ""
+                    headers = headers.map { MCPHeaderDraft(name: $0.name) }   // values don't stay in the form
                     adding = false
                 }
             }
             .buttonStyle(.borderedProminent)
-            .disabled(adding || url.isEmpty || (auth == .token && token.isEmpty))
+            .disabled(adding || url.isEmpty || (auth == .token && token.isEmpty)
+                      || headers.contains { !$0.name.isEmpty && $0.value.isEmpty }
+                      || MCPHeaderDraft.problem(headers, authType: auth == .token ? .pat : .none) != nil)
             Button("Cancel", action: cancel)
             if let sendAsMessage {
                 Spacer()
@@ -287,7 +302,8 @@ public struct AddToolSourceCardView: View {
     }
 }
 
-/// "Use ~/Code/project as a workspace?" with its access level.
+/// "Use ~/Code/project as a workspace?" with its access level, offered when a message names a folder.
+/// Only the user's tap adds it.
 public struct AddWorkspaceCardView: View {
     let path: String
     let add: (Workspace.Access) -> Void
@@ -393,29 +409,45 @@ public struct ChatWarningView: View {
 /// The model stopped without answering (`EmptyReply`): its note, and Retry when the turn can run again.
 public struct EmptyReplyCardView: View {
     let text: String
+    let kept: String?
+    let keptCharacters: Int
     let retry: (() -> Void)?
     let dismiss: () -> Void
 
-    /// `retry`: nil hides the button (a tool ran in the turn, or a later turn followed).
-    public init(_ text: String, retry: (() -> Void)?, dismiss: @escaping () -> Void) {
+    /// `retry`: nil hides the button (a tool ran in the turn, or a later turn followed). `kept`: what a reply stopped at
+    /// the window had written (`EmptyReply.kept`, its start), shown folded, as plain text; `keptCharacters`, its length.
+    public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void) {
         self.text = text
+        self.kept = kept
+        self.keptCharacters = keptCharacters
         self.retry = retry
         self.dismiss = dismiss
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.bubble").foregroundStyle(.orange)
-            Text(text).font(.callout).textSelection(.enabled)
-            Spacer()
-            if let retry { Button("Retry", action: retry).buttonStyle(.bordered) }
-            Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityLabel("Dismiss")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.bubble").foregroundStyle(.orange)
+                Text(text).font(.callout).textSelection(.enabled)
+                Spacer()
+                if let retry { Button("Retry", action: retry).buttonStyle(.bordered) }
+                Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityLabel("Dismiss")
+            }
+            if let kept {
+                let more = keptCharacters > kept.count ? " (the first \(kept.count.formatted()) of \(keptCharacters.formatted()) characters)" : ""
+                DisclosureGroup("What it wrote\(more)") {
+                    Text(kept).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption)
+            }
         }
     }
 }
 
 /// After a reply: a server held back that fits the message ("GitHub could help with this").
-/// `ToolSelectionExplanation.suggested`.
+/// `ToolSelectionExplanation.suggested`. Offered after the reply, not asked before it, so a misread message
+/// isn't interrupted.
 public struct ServerSuggestionView: View {
     let name: String
     let checking: Bool
@@ -561,7 +593,7 @@ public struct ChatCardView<Custom: View>: View {
         case .addSource(let url, let name):
             AddToolSourceCardView(url: url, name: name, add: { source in
                 await controller.addSource(card, url: source.url, name: source.name, authType: source.authType,
-                                           token: source.token, trusted: source.trusted)
+                                           token: source.token, trusted: source.trusted, headers: source.headers)
             }, invalidURL: { controller.configuration.reportError("That isn't a server URL.") }, cancel: { controller.dismiss(card) },
                sendAsMessage: card.prompt == nil ? nil : { controller.sendAsMessage(card) })
         case .addWorkspace(let path):
@@ -581,9 +613,17 @@ public struct ChatCardView<Custom: View>: View {
             ChatWarningView(text) { controller.dismiss(card) }
         case .emptyReply(let empty):
             // Says what to do: Retry on the latest message, or the message again on an older one (2026-11-05).
+            // A loop's card comes after two tries that both looped, so Retry may loop again; rewording often helps
+            // more (the step-7 check: a loop's first rerun answered 29 times, its second 4, 2026-12-05).
             let canRetry = controller.canRetry(card)
-            let hint = empty.changedSomething ? "" : canRetry ? " Retry usually works." : " Send the message again to retry."
-            EmptyReplyCardView(empty.note + hint, retry: canRetry ? { controller.retry(card) } : nil) {
+            let hint = empty.changedSomething ? ""
+                : empty.stop?.reason == .brokenText ? (canRetry ? " Retry may break up again; rewording the message often helps."
+                                                                : " Send the message again, or reword it.")
+                : empty.repeated ? (canRetry ? " Retry may loop again; rewording the message often helps."
+                                             : " Send the message again, or reword it.")
+                : canRetry ? " Retry usually works." : " Send the message again to retry."
+            EmptyReplyCardView(empty.note + hint, kept: empty.kept, keptCharacters: empty.keptCharacters,
+                               retry: canRetry ? { controller.retry(card) } : nil) {
                 controller.dismiss(card)
             }
         case .custom:

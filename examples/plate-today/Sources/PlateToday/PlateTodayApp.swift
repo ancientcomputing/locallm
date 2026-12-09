@@ -87,7 +87,7 @@ struct TodaysLocationTool: Tool {
     struct Arguments {}
 
     func call(arguments: Arguments) async throws -> String {
-        let access = await Connectors.requestAccess(.location)
+        let access = await SystemPermissions.requestAccess(.location)
         guard access.granted else { return access.error ?? "Location access not granted." }
 
         guard let location = await LocationAccess.shared.currentLocation() else {
@@ -128,7 +128,7 @@ struct SearchContactsTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        let access = await Connectors.requestAccess(.contacts)
+        let access = await SystemPermissions.requestAccess(.contacts)
         guard access.granted else { return access.error ?? "Contacts access not granted." }
 
         let matches = ContactsAccess.search(query: arguments.query, limit: 10)

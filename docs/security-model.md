@@ -19,6 +19,11 @@ defines the rest.
 *Written 2026-11-08 for 3.0.0, updated 2026-11-16 for the re-published binaries. The evidence is dated; §9 says how
 current each part is.*
 
+*3.1.0 adds two controls that the evidence below predates: an MCP server's resources are held and reviewed like its
+tools ([the security guide, §4](security-guide-for-hosts.md#4-servers-trust-approval-and-drift)), and the values of a
+server's custom HTTP headers are scrubbed from logs and from what the server sends back
+([MCP diagnostics](mcp-diagnostics.md#secrets-are-removed-before-you-see-them)). The rest of this page describes 3.0.0.*
+
 > **Status, in short.** Four review passes found and fixed problems; passes 3 and 4 were done by AI models, and
 > there has been no third-party review. About 70 commits (45 Core files, including the wrapper around every tool
 > call) came after the last pass and have had no separate review. The injection evaluation was last run on

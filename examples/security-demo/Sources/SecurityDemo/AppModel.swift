@@ -192,7 +192,7 @@ final class AppModel {
             ])
 
             // Lever 2 — invocation. Todoist's approval lives on its server in `lab.mcp`; the
-            // Calendar tools' on the authorizer. Always pass one: with no authorizer, SDK 3.0 fails
+            // Calendar tools' on the authorizer. Always pass one: with no authorizer, the SDK fails
             // closed (reads run, every change and every untrusted MCP call is denied). With both
             // toggles off, both approvals are `.allow`, so every call runs unasked.
             lab.mcp.setToolApproval(policy.todoistApproval, server: MCPServerID(rawValue: todoistURL.absoluteString))

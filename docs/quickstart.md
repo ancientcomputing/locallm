@@ -8,6 +8,9 @@ short sections show how to give the chat a tool, a bigger model and an outside s
 in the SDK works on macOS 27: Apple's on-device model, open-weight models, hosted models and Private Cloud Compute.
 Nothing is downloaded and no account or key is needed for this page.
 
+*Coming from 3.0?* Your code builds unchanged. [What is new in 3.1](sdk-guide.md#what-is-new-in-31) lists the newer
+open-weight models, steadier local tool calls and review of MCP resource changes.
+
 *Supporting macOS 26 as well?* The first chat below works there unchanged, because Apple's on-device model runs on
 macOS 26. The other providers need macOS 27, so register them behind `#available(macOS 27, *)` and set your
 deployment target to 26. [Targeting macOS 26 and 27](sdk-guide.md#targeting-macos-26-and-macos-27-from-one-build) shows how.
@@ -22,7 +25,7 @@ exactly the files that were released.
 one yet, choose File → New → Project, pick **macOS → App** with SwiftUI, or skip to the Swift package route below. With a project open:
 
 1. Choose **File → Add Package Dependencies…** and paste `https://github.com/ancientcomputing/locallm` into the search box.
-2. Xcode starts on **Up to Next Major Version** (it may show `1.0.0`). Change **Dependency Rule** to **Branch** and type `3.0.0-GA`, then click
+2. Xcode starts on **Up to Next Major Version** (it may show `1.0.0`). Change **Dependency Rule** to **Branch** and type `3.1.0-RC`, then click
    **Add Package**. Left on the default, Xcode can't find a matching version, because releases here are branches.
 3. In the next dialog, every library starts with **None** under **Add to Target**. Set each library your app uses to your app target. For this page, `LocalLMLabSDKCore` is enough; add
    `LocalLMLabSDKComponents` later for the approval sheet and chat views. Xcode builds and embeds them with your app.
@@ -38,7 +41,7 @@ let package = Package(
     name: "YourApp",
     platforms: [.macOS("27.0")],
     dependencies: [
-        .package(url: "https://github.com/ancientcomputing/locallm", branch: "3.0.0-GA"),
+        .package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-RC"),
     ],
     targets: [
         .executableTarget(
@@ -56,14 +59,14 @@ To run it from Xcode, open the folder that has `Package.swift` (`open Package.sw
 program with **My Mac** as the destination, and press ⌘R. From a terminal, `swift run` works too. An Xcode app project doesn't need the
 linker line: Xcode embeds the framework for you.
 
-**Why a branch, and what it costs.** Each release of the SDK is its own branch of this repository, named for the release (`3.0.0-GA`),
+**Why a branch, and what it costs.** Each release of the SDK is its own branch of this repository, named for the release (`3.1.0-RC`),
 so you choose **Branch** and type the release you want. A version rule such as "Up to Next Major Version" doesn't apply, because
 releases here are branches, not version tags. To move to a later release, change the branch name. Xcode records the exact commit it
 fetched, so your build doesn't change until you update the package. Adding the package downloads about 16 MB, because all four
 prebuilt libraries (Core, Inference, Remote and Claude) come with it; only the ones you add to your target are linked into your app.
 
 **Prefer to write the manifest yourself?** You can pin the files directly, for a locked-down network or to be sure of the exact
-release. Add the framework as a binary target. Use the release you want (this one is `3.0.0-GA`) and copy its `checksum` from the
+release. Add the framework as a binary target. Use the release you want (this one is `3.1.0-RC`) and copy its `checksum` from the
 matching `.sha256` file next to the `.xcframework.zip` on that release:
 
 ```swift
@@ -76,7 +79,7 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "LocalLMLabSDKCore",
-            url: "https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip",
+            url: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
             checksum: "..."   // the contents of the .sha256 file on that release
         ),
         .executableTarget(
@@ -93,7 +96,7 @@ let package = Package(
 To get the checksum, read the `.sha256` file beside the zip on the release:
 
 ```bash
-curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip.sha256
+curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip.sha256
 ```
 
 **In an Xcode app project, with your own manifest?** Xcode apps link the SDK through a small local package that only vends the framework. Several examples are set up this way, for instance [`vistanova`](../examples/vistanova/), whose `Package.swift` and `.xcodeproj` you can copy from.
@@ -225,7 +228,7 @@ session = try lab.makeSession(route: .chat, tools: [ClockTool()],
 ```
 
 `ClockTool` only reads, so it runs. A tool that changes something (writes a file, sends a message) needs an
-*authorizer*, the code that decides whether a call may run. In 3.0 a session without one refuses those calls, so
+*authorizer*, the code that decides whether a call may run. Since 3.0 a session without one refuses those calls, so
 nothing changes until you decide who may approve. To ask the user first, link the `Components` package and pass an
 authorizer:
 

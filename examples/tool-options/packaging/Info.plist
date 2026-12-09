@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key><string>Tool Options</string>
+	<key>CFBundleExecutable</key><string>ToolOptions</string>
+	<key>CFBundleIdentifier</key><string>lab.locallm.sdk.example.tooloptions</string>
+	<key>CFBundleName</key><string>Tool Options</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleVersion</key><string>0.1.0</string>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<!-- macOS shows a permission prompt only for an app that says why it asks. -->
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Tool Options reads, adds and changes events when you ask it to.</string>
+	<key>NSRemindersFullAccessUsageDescription</key><string>Tool Options reads, adds and changes reminders when you ask it to.</string>
+	<key>NSContactsUsageDescription</key><string>Tool Options looks up, adds and changes contacts when you ask it to.</string>
+</dict>
+</plist>

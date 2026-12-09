@@ -33,7 +33,7 @@ On macOS 26 only Apple's on-device model runs; open-weight (MLX) models and host
 
 **Product page:** [thisbrain.ai/locallm/app.html](https://thisbrain.ai/locallm/app.html), and the
 [user guide](https://thisbrain.ai/locallm/guide3.html). Download:
-[LocalLM Lab 3.0.0-GA (arm64 DMG)](https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLM.Lab-3.0.0-GA-arm64.dmg).
+[LocalLM Lab 3.1.0-GA (arm64 DMG)](https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLM.Lab-3.1.0-GA-arm64.dmg).
 
 ## Also in this repository
 

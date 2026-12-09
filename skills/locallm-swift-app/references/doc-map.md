@@ -30,8 +30,8 @@ Use these local files as the source of truth while working in this repository.
 ## When the repo is not on disk
 
 These paths are relative to the SDK repo. If the developer's project does not have it (or does not add it as an extra
-directory), read the same files from the `3.0.0-GA` branch instead:
-`https://raw.githubusercontent.com/ancientcomputing/locallm/3.0.0-GA/<path>`, for example `.../docs/api-surface.md`,
+directory), read the same files from the `3.1.0-RC` branch instead:
+`https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-RC/<path>`, for example `.../docs/api-surface.md`,
 `.../docs/tool-authorizer.md` and `.../examples/mcp-chat/Sources/...`. `AGENTS.md` at the repo root lists the rules that are
 easy to get wrong in 3.0.
 
@@ -41,10 +41,11 @@ The public site is `https://thisbrain.ai/locallm/`. Prefer local repo docs while
 
 ## Common Local Search Terms
 
-- Linking and module boundaries: `binaryTarget`, `LocalLMLabSDKCore`, `LocalLMLabSDKInference`, `LocalLMLabSDKClaude`, `LocalLMLabSDKRemote`, `LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost`.
+- Linking and module boundaries: `binaryTarget`, `LocalLMLabSDKCore`, `LocalLMLabSDKInference`, `LocalLMLabSDKClaude`, `LocalLMLabSDKRemote`, `LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost`, `LocalLMLabSDKTools`.
 - Tool authorization: `ToolCallAuthorizer`, `ConfirmingToolAuthorizer`, `AllowingToolAuthorizer`, `FailClosedToolAuthorizer`, `ToolConfirmationPresenter`, `toolConfirmationSheet`, `ToolApproval`, `ImpactRatedTool`, `ToolImpact`, `setTrust`, `setToolApproval`.
-- MCP: `MCPServerManager`, `lab.mcp`, `MCPAuthType`, `MCPOAuthFlow.redirectURI`, `MCPOAuthRedirectListener`, `MCPTool`, `MCPServerSnapshot`, `setToolEnabled`.
-- Connectors: `CalendarAccess`, `RemindersAccess`, `ContactsAccess`, `LocationAccess`, `Connectors.requestAccess`.
+- MCP: `MCPServerManager`, `lab.mcp`, `MCPAuthType`, `MCPOAuthFlow.redirectURI`, `MCPOAuthRedirectListener`, `MCPTool`, `MCPServerSnapshot`, `setToolEnabled`, `ToolChange`, `DriftPolicy`; 3.1: `MCPClient`, `MCPFailover`, `addServer(headers:)`, `MCPCustomHeaders`.
+- System permissions: `CalendarAccess`, `RemindersAccess`, `ContactsAccess`, `LocationAccess`, `SystemPermissions.requestAccess` (`Connectors` is its deprecated 3.0 name).
+- Open tools package (3.1, source): `LocalLMLabSDKTools`, `SystemTools`, `CalendarOptions`, `ReminderOptions`, `ContactOptions`, `ToolOptionGroup`; see `Tools/README.md`.
 - Model layer: `LocalLMLab`, `ModelProvider`, `SystemModelProvider`, `PCCModelProvider`, `MLXModelProvider`, `RemoteModelProvider`, `RouteName`, `LocalLMLabSession`, `makeSession`, `download`, `validate`, `pinnedRevisions`.
 - Dynamic tools: `DynamicTools`, `ToolMatcher`, `ToolCatalog`, `ToolPlugin`, `ChatSetup`.
 - Workspace: `WorkspaceAccess`, `WorkspaceTools`, `security-scoped bookmark`, `FileBackedTool`.

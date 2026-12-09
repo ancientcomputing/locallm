@@ -14,6 +14,11 @@
 > **2026-09-27** against SDK `1.0.0-GA`, on a Mac Studio M5 Max / 64 GB — not part of the
 > original 15-round rig below.)
 
+> **Added in 3.1.** Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary Bonsai 2.5 and LFM3 were tested
+> against SDK 3.1 rather than in the run below, and the first four are on the prompt cache's verified list
+> ([the SDK guide](sdk-guide.md#what-is-new-in-31)). Results for newer models go on the
+> [current list](https://thisbrain.ai/locallm/mlx-models.html), not here.
+
 Applies to the **model layer** only (`LocalLMLabSDKInference` + `MLXModelProvider` — see
 [`sdk-guide.md`, "The model layer"](sdk-guide.md#the-model-layer-models-routing-and-sessions)). The
 example that exercises all of it is [`code-buddy`](../examples/code-buddy/), which defaults

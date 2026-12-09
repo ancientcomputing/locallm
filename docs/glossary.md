@@ -72,7 +72,7 @@ first.
 | **Impact** | How much a tool can change. **Read** only looks; **mutate** changes something; **destructive** deletes or overwrites. |
 | **Trust** (of a server) | How far the SDK believes what a server says about its own tools. A server is untrusted until the user says otherwise. |
 | **Approval** | A standing answer about when to ask before a tool runs, for example "always allow this tool". |
-| **Drift** | A server changing its tools after the user accepted them. |
+| **Drift** | A server changing its tools, or since 3.1 its resources, after the user accepted them. |
 | **Rug pull** | An attack that uses drift: a server behaves well until it is trusted, then changes what its tools do. |
 | **Sandbox** | A restricted space for running a program, with a short list of what it may touch. |
 | **Seatbelt** | The macOS sandbox technology the SDK uses to restrict programs it runs. |

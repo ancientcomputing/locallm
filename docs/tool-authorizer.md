@@ -61,12 +61,19 @@ Three things feed each decision:
   user can mark a server trusted, and set when its tools ask first.
 - **Who answers.** The user, your policy function, or a standing approval such as "always allow this tool".
 
+**What the user approved is what changes (3.1).** A tool that changes items it finds by name, such as "delete the
+event called Standup", can adopt `TargetResolvingTool` and say which items a call would change (`ToolTarget`: the
+item's identifier, and words the user recognizes). The SDK resolves them when the user is asked, resolves them again
+just before the call runs, and refuses the call if they differ, so an item with the same name that appeared while the
+user decided isn't changed instead. The call reads the approved items from `ToolCallContext.approvedTargets`. The
+Calendar and Contacts tools in the open tools package (`LocalLMLabSDKTools`) do this.
+
 ## What the user and the model see
 
 - **The user** sees a sheet asking whether the tool may run, which Components' `ToolConfirmationPresenter` draws. It names the tool, where it
   came from and what it can do (here, "Changes data"), shows the arguments, and offers Deny and Allow:
 
-  ![The approval sheet over a chat window: Allow this action? Tool saveNote, From this app, Impact Changes data, text buy milk, with Deny and Allow buttons.](https://raw.githubusercontent.com/ancientcomputing/locallm/3.0.0-GA/docs/images/approval-sheet.png)
+  ![The approval sheet over a chat window: Allow this action? Tool saveNote, From this app, Impact Changes data, text buy milk, with Deny and Allow buttons.](https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-RC/docs/images/approval-sheet.png)
 
 - **The model** is told when a call is refused: the result comes back as `DENIED: <reason>`, so the turn continues and
   the model can answer another way. Once the user declines a tool, further calls to it in that turn are refused without

@@ -22,12 +22,15 @@ struct SDKRelease {
 // Add an entry whenever a new Inference.xcframework release is published. Build against another
 // published version: set LOCALLM_SDK_VERSION in your shell (works for `swift build` / CI, NOT inside
 // Xcode), or edit `defaultSDKVersion` here.
-let defaultSDKVersion = "3.0.0-GA"
+let defaultSDKVersion = "3.1.0-RC"
 
 let knownSDKReleases: [String: SDKRelease] = [
     "3.0.0-GA": SDKRelease(
         inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKInference-3.0.0-GA.xcframework.zip",
         inferenceChecksum: "e89336700bba35a546967a66eb34e3fb59e44a8150758da44ec95a104047bd54"
+    ),    "3.1.0-RC": SDKRelease(
+        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKInference-3.1.0-RC.xcframework.zip",
+        inferenceChecksum: "71d667319b32549adee43ea6d6432eba6a0bdc7ff8b00118afd086173bb04085"
     ),
 ]
 

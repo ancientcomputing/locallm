@@ -38,6 +38,7 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
     let customCard: (ChatCard) -> CustomCard
     @State private var follow = Follow()
     @State private var linkToConfirm: URL?
+    let openConversation: ((UUID) -> Void)?
     @State private var shownTurns = Self.turnsPerPage
 
     /// - Parameters:
@@ -48,8 +49,11 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
     ///   - replyExtras: the app's own controls after Copy, Retry, Edit and the chip.
     ///   - widget: the inline view for a finished tool call that has one (`MCPAppWidgetSlot`).
     ///   - customCard: the app's `.custom` cards.
+    ///   - openConversation: opens another chat: a continued chat's header links to the chat it continues
+    ///     (`ChatContinuation`). Nil: no link.
     public init(controller: ChatController, developer: Bool = false, toolDetail: ChatToolDetail = .plain,
                 addWorkspace: @escaping (ChatCard, _ path: String, Workspace.Access) -> Void,
+                openConversation: ((UUID) -> Void)? = nil,
                 @ViewBuilder empty: @escaping () -> Empty,
                 @ViewBuilder replyExtras: @escaping (ChatReplyContext) -> ReplyExtras,
                 @ViewBuilder widget: @escaping (ToolCallRecord) -> Widget,
@@ -58,6 +62,7 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
         self.developer = developer
         self.toolDetail = toolDetail
         self.addWorkspace = addWorkspace
+        self.openConversation = openConversation
         self.empty = empty
         self.replyExtras = replyExtras
         self.widget = widget
@@ -88,6 +93,10 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
                         .buttonStyle(.borderless).font(.callout).foregroundStyle(.tint)
                         .frame(maxWidth: .infinity)
                     } else {
+                        // A chat continuing another (`ChatContinuation`): where it came from, and what it carries.
+                        if let continuation = meta?.continuation {
+                            ChatContinuationHeader(continuation: continuation, open: openConversation)
+                        }
                         cards(after: 0)
                     }
                     ForEach(Array(entries.enumerated().dropFirst(first)), id: \.element.id) { index, entry in
@@ -157,7 +166,8 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
         // left it blank on a MacBook Air until a window event made it lay out. One scroll view, always
         // there; the starter only covers it while the chat is empty. Top-pinned, so a tall window still shows it all.
         .overlay(alignment: .top) {
-            if entries.isEmpty && controller.cards.isEmpty && replyInProgress == nil && controller.status != .responding {
+            if entries.isEmpty && controller.cards.isEmpty && replyInProgress == nil && controller.status != .responding
+                && meta?.continuation == nil {
                 ScrollView {
                     empty()
                         .padding(.horizontal, 20)
@@ -166,7 +176,8 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
                 }
             }
         }
-        // A link that came only from a page or file is confirmed before it opens.
+        // A link that came only from a page or file is confirmed before it opens: a page can tell the model to pass
+        // on a link (a fake "renew your license" one), and the reply can't always be kept clean.
         .environment(\.openURL, OpenURLAction { url in
             guard meta?.isContentLink(url) == true else { return .systemAction }
             linkToConfirm = url
@@ -216,7 +227,7 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
             ChatEntryView(entry: entry, controller: controller, widget: widget)
                 .opacity(unanswered ? 0.55 : 1)
             if unanswered {
-                Label(meta?.unansweredNotes?[entry.turn] ?? "Not answered. The assistant didn't receive this message.",
+                Label(meta?.unansweredNotes?[entry.turn] ?? "Not answered. This message isn't in what the model reads; send it again to ask.",
                       systemImage: "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -253,16 +264,18 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
     /// message it's holding first, as the user's bubble: the turn didn't reach the transcript, so
     /// nothing else would show it. The bubble stays there once the card is done; the resent turn's
     /// own copy of the message is hidden instead (`isShownAboveCard`), so it reads in order:
-    /// message, card, answer. When one message stops at two cards in a row, only the first shows it.
+    /// message, card, answer. When one message stops at two cards in a row, only the first shows it. A card raised
+    /// after the reply (a call without access, `PermissionAsking.onCall`) doesn't: its message is in the chat already,
+    /// and drawing it again read as the message sent twice (the Air, 2026-11-23).
     @ViewBuilder private func card(for card: ChatCard) -> some View {
-        if let prompt = card.prompt, firstCard(holding: prompt, at: card.after)?.id == card.id {
+        if card.beforeMessage, let prompt = card.prompt, firstCard(holding: prompt, at: card.after)?.id == card.id {
             ChatUserBubble(text: prompt, fromWidget: false, folder: controller.filesFolder)
         }
         ChatCardView(card: card, controller: controller, addWorkspace: addWorkspace, custom: customCard)
     }
 
     private func firstCard(holding prompt: String, at position: Int) -> ChatCard? {
-        controller.cards.first { $0.after == position && $0.prompt == prompt }
+        controller.cards.first { $0.beforeMessage && $0.after == position && $0.prompt == prompt }
     }
 
     /// In `.plain`, the calls drawn as one line from `index`: a run of calls in one turn that read as the same step
@@ -309,7 +322,8 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
         return meta?.unanswered?.contains(entry.turn) == true
     }
 
-    /// The resent message of a resolved card, already shown above that card.
+    /// The resent message of a resolved card: shown above that card, or, for a card after the reply, in the turn
+    /// before it; the answer follows the card without the message again.
     private func isShownAboveCard(_ entry: HostTranscript.Entry, at index: Int) -> Bool {
         guard case .user(let text) = entry.content else { return false }
         return controller.cards.contains { $0.resolved && $0.after == index && $0.prompt == text }
@@ -558,6 +572,8 @@ struct ChatLongText: View {
 
 private struct ReplyInProgressView: View {
     let reply: HostTranscript.ReplyInProgress
+    /// How much of a streaming reply is laid out, in characters (as a finished reply's `MarkdownView` limit).
+    static let streamingLimit = 12_000
     /// When the visible reply last grew.
     @State private var lastGrowth = Date()
 
@@ -569,7 +585,10 @@ private struct ReplyInProgressView: View {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Thinking…").foregroundStyle(.secondary) }
                 }
             } else {
-                MarkdownView(text: reply.text)
+                // Laid out to a limit while it streams: each update parses what's shown again, and a reply that ran on
+                // (a counting loop's 273,608 characters) held the main thread laying it out, so Stop couldn't be
+                // pressed. Past the limit the start stays, with the rest a tap away once it ends.
+                MarkdownView(text: reply.text, limit: Self.streamingLimit)
             }
             // The model is still at work but nothing new shows: it's writing a tool call (a whole
             // document for writeFile can take a minute), or it has finished reasoning and not yet
@@ -778,6 +797,11 @@ private struct ChatPlainToolRow<Widget: View>: View {
                 } else if records.contains(where: { if case .denied = $0.state { true } else { false } }) {
                     Image(systemName: "nosign")
                     Text("Not allowed: " + ChatToolCallText.lowercasedFirst(label.doing))
+                } else if let last = records.last, last.mcpResult == nil, last.output?.hasPrefix("Error:") == true {
+                    // A built-in tool reports a failure as its result ("Error: …") rather than failing the call: it read
+                    // "Found your location" when no location was found (ChatAgain, 2026-11-25).
+                    Image(systemName: "exclamationmark.circle")
+                    Text("Something went wrong while " + ChatToolCallText.lowercasedFirst(label.doing))
                 } else {
                     Text(label.done)
                 }
@@ -825,9 +849,11 @@ struct ChatToolImages: View {
 /// Text for a tool call's row.
 enum ChatToolCallText {
     /// A call in everyday words, as it runs and once done ("Reading contract.pdf", "Read contract.pdf"), for `.plain`.
-    /// Built-in tools have their own phrases; an MCP tool reads as its server ("Used Hugging Face"); a raw tool name
-    /// never shows. Calls with the same `done` in a row are one step.
+    /// A tool's own words come first (`ToolCallRecord.statusText`); the names below are for calls saved
+    /// before records kept them, and for the file and web tools, whose text names the file or page. An MCP tool reads
+    /// as its server ("Used Hugging Face"); a raw tool name never shows. Calls with the same `done` in a row are one step.
     static func plain(_ record: ToolCallRecord) -> (doing: String, done: String) {
+        if let text = record.statusText { return (text.doing, text.done) }
         let source = record.sourceName ?? fallbackSource(record.tool)
         let file = argument("path", of: record).map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 }
         let host = argument("url", of: record).flatMap { URL(string: $0)?.host() }
@@ -895,13 +921,81 @@ enum ChatToolCallText {
     }
 
     /// For readImageText: whether Apple's on-device model looked at the image or only its text was
-    /// read (the result's first line says which).
+    /// read (the result's first line says which). A screenshot or code gets its text only: there the model
+    /// made up an error.
     static func imageReading(_ record: ToolCallRecord) -> String? {
         guard record.tool.name == "readImageText", record.state == .finished, let output = record.output else { return nil }
         let first = output.prefix { $0 != "\n" }
         if first.hasPrefix("Error:") { return "Couldn't read the image" }
         if first.contains("the on-device model described how it's laid out") { return "Layout described by the on-device model" }
         return first.contains(": the on-device model looked at it") ? "Looked at by the on-device model" : "Text read from the image"
+    }
+}
+
+/// The top of a chat that continues another in a different model (`ChatContinuation`): which chat, and the summary
+/// the new model starts from, which opens to show. Links to the earlier chat when the app can open it.
+public struct ChatContinuationHeader: View {
+    let continuation: ChatContinuation
+    let open: ((UUID) -> Void)?
+    @State private var isOpen = false
+
+    public init(continuation: ChatContinuation, open: ((UUID) -> Void)? = nil) {
+        self.continuation = continuation
+        self.open = open
+    }
+
+    private static func shortName(_ raw: String?) -> String? {
+        raw.flatMap { ModelID($0) }.map { id in id.rest.split(separator: "/").last.map(String.init) ?? id.rest }
+    }
+    private var fromModelName: String? { Self.shortName(continuation.fromModel) }
+    private var summaryModelName: String? { Self.shortName(continuation.summaryModel) }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: 8) {
+                    Label("Continued from “\(continuation.fromTitle)”" + (fromModelName.map { " (\($0))" } ?? ""),
+                          systemImage: "arrow.turn.down.right")
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").imageScale(.small)
+                    // The model's summary was stopped: said on the closed header too, not only inside (it was silent).
+                    if continuation.problem != nil {
+                        Label("From its last messages", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                    Spacer()
+                }
+                .font(.callout)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(continuation.problem.map { "The model's summary was stopped (\($0)), so the assistant reads the earlier chat's last messages instead." }
+                  ?? "This chat carries on an earlier one in another model. The assistant reads a summary of it, not its messages.")
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let summary = continuation.summary {
+                        Text(continuation.source == .model
+                             ? "What the assistant knows of the earlier chat (summarized by \(summaryModelName ?? "a model")):"
+                             : continuation.problem == nil
+                                ? "What the assistant knows of the earlier chat (its last messages; the earlier model couldn't summarize it):"
+                                : "What the assistant knows of the earlier chat (its last messages, since the model's summary was stopped: \(continuation.problem!)):")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(summary).textSelection(.enabled)
+                    } else {
+                        Text("The earlier chat had nothing to carry over.").foregroundStyle(.secondary)
+                    }
+                    if let open {
+                        Button("Open the Earlier Chat") { open(continuation.from) }
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(.callout)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -929,6 +1023,9 @@ struct ChatCompactionDivider: View {
             .help("The chat grew long, so the assistant now reads a summary of the messages above instead of the messages themselves.")
             if isOpen {
                 VStack(alignment: .leading, spacing: 6) {
+                    if let reason = compaction.reason {
+                        Text(reason.explanation).font(.caption).foregroundStyle(.secondary)
+                    }
                     if let summary = compaction.summary {
                         Text("What the assistant remembers of the messages above:").font(.caption).foregroundStyle(.secondary)
                         Text(summary).textSelection(.enabled)

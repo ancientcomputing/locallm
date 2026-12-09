@@ -2,11 +2,14 @@
 
 The LocalLM SDK's function and type reference: everything public in `LocalLMLabSDKCore`, `LocalLMLabSDKInference`,
 `LocalLMLabSDKRemote`, `LocalLMLabSDKClaude`, `LocalLMLabSDKComponents` and `LocalLMLabSDKMCPAppsHost`, grouped by area,
-with what each piece is for. The [SDK guide](sdk-guide.md) is the narrative version, with context and gotchas; the
-topic guides go deeper ([MCP](mcp-guide.md), [open-weight models](local-models-mlx.md),
+with what each piece is for, plus a short entry for the open tools package `LocalLMLabSDKTools` (3.1). The
+[SDK guide](sdk-guide.md) is the narrative version, with context and gotchas; the topic guides go deeper ([MCP](mcp-guide.md), [open-weight models](local-models-mlx.md),
 [online providers](remote-providers.md), [decision models](decision-models.md), [the tool authorizer](tool-authorizer.md)).
 
 **You don't need to read this in order.** Jump to the area you need and check the signature.
+
+**3.1 additions** are marked `// 3.1` in the listings and "(3.1)" in the text. They are additive: code that builds
+against 3.0 builds unchanged. The [CHANGELOG](../CHANGELOG.md) lists them by area.
 
 > The machine-checked source of truth is [`api-surface.md`](api-surface.md), regenerated from the compiled
 > `.swiftinterface`s of each release. If this page and `api-surface.md` disagree, `api-surface.md` is right: please file an issue.
@@ -31,6 +34,7 @@ model: **A**, the SDK's ready-made `Tool`s; **B**, your own `Tool` adapters over
 | MLX pins, downloads, validation, updates and the prompt cache | [`mlx-control-room`](../examples/mlx-control-room/) | — |
 | `Components` — model onboarding, update and versions views | [`components-updates-demo`](../examples/components-updates-demo/) | — |
 | Online providers, web search and citations (`LocalLMLabSDKRemote`) | [`model-switch`](../examples/model-switch/) | — |
+| The open tools package (`SystemTools`, option groups, your own options) (3.1) | [`tool-options`](../examples/tool-options/) | A |
 
 ## The model layer (`LocalLMLab`, routing, providers, sessions)
 
@@ -108,9 +112,10 @@ struct LocalLMLabState: Codable, Sendable, Equatable {   // what lab.snapshot() 
          decisionRoutes: [RouteName: ModelID] = [:])
 }
 
-// ConnectorsFacade (lab.connectors): see Connectors. WorkspaceFacade (lab.workspace): see Filesystem workspace.
+// ConnectorsFacade (lab.connectors): see SystemPermissions, under Connectors. WorkspaceFacade (lab.workspace): see
+// Filesystem workspace.
 
-enum LocalLMLabSDKVersion { static let current: String }   // the release, e.g. "3.0.0"
+enum LocalLMLabSDKVersion { static let current: String }   // the release, e.g. "3.1.0"
 ```
 
 `lab.tools`, `dynamicTools:` and `includePlugins:` are covered in [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker); `lab.audit` in [Tool authority](#tool-authority-toolcallauthorizer-toolimpact-confirmation);
@@ -194,6 +199,8 @@ struct ModelID: Hashable, Sendable, Codable, CustomStringConvertible, LosslessSt
     init?(scheme: String, rest: String = "")
     static let system: ModelID    // "system"
     static let pcc: ModelID       // "pcc"
+    var parameterBillions: Double? { get }   // 3.1: size from the name ("…-27B-4bit" → 27; total, not active); about 3
+                                             // for Apple's on-device model; nil when the name doesn't say
 }
 enum ModelAvailability: Sendable, Equatable {
     case available
@@ -278,6 +285,8 @@ protocol ModelProvider: Sendable {
     func waitUntilCallsEnd(conversation: String) async  // returns once its calls for that conversation have returned;
                                                         // default: at once
     func contextWindow(for id: ModelID) async -> Int?   // for the turn budget; default nil (ContextBudget.windowHint)
+    var watchesGenerations: Bool { get }                // 3.1: the provider applies GenerationWatch itself and throws
+                                                        // GenerationStopped; default false (MLXModelProvider: true)
 }
 protocol DownloadableModelProvider: ModelProvider {
     var installed: [InstalledModel] { get }
@@ -474,6 +483,8 @@ struct MLXModelProvider: DownloadableModelProvider {
     func remove(_ id: ModelID) throws                    // deletes the weights and evicts the resident copy
     func unloadResident(_ id: ModelID, reason: String = "idleTimeout") async   // frees memory, keeps the download
     func unloadAllResident(reason: String = "idleTimeout") async
+    func unloadBeforeNextLoad(_ id: ModelID)   // 3.1: id won't be used soon (a model switch): unloaded before any other
+                                               // MLX model starts loading. Synchronous; call it right before routing away
     static func stopGenerating() async    // stops every MLX reply in the process and returns once the GPU is idle —
                                           // call it before quitting mid-reply (Stopping a reply in the SDK guide)
     static var bufferCacheLimitBytes: Int64?       // cap on freed GPU buffers MLX keeps, process-wide; nil = MLX's default
@@ -482,6 +493,17 @@ struct MLXModelProvider: DownloadableModelProvider {
     // pairing — re-applied on the next makeSession for the base repo; a running session keeps its pairing
     func pairDraftModel(_ spec: SpeculativeDecodingSpec?, with baseRepoID: String)   // speed helper; nil clears
     func pairAdapter(_ spec: AdapterSpec?, with baseRepoID: String)                  // specialization patch; nil clears
+    func pairMTPHead(_ spec: MTPDraftSpec?, with baseRepoID: String)                 // 3.1: the model's own MTP head; nil clears
+    func setPromptLookup(_ spec: PromptLookupSpec?, for baseRepoID: String)          // 3.1: drafts copied from the prompt; nil: off
+
+    // the window and the turn — 3.1
+    func contextWindow(for id: ModelID) async -> Int?   // the config's window, capped at windowCap(for:); nil when it doesn't say
+    static let maxReportedWindow: Int                   // 128_000: the cap for a model not tested past it
+    static let testedWindows: [String: Int]             // repo -> window, for models tested past 128,000 tokens
+    static func windowCap(for repoID: String) -> Int    // testedWindows[repoID], else maxReportedWindow
+    func declaresToolsInline(for id: ModelID) -> Bool   // tools declared where first picked, not atop every prompt
+    var watchesGenerations: Bool { get }                // true: each call's output is capped at the window and a loop
+                                                        // stopped as it's generated (GenerationWatch)
 
     // pins, updates, cleanup — see Pinning, updating and cleaning up in the MLX guide
     func effectivePin(for repoID: String) -> MLXPin?          // the pin a download would use now, and its source; nil = tracks main
@@ -529,6 +551,34 @@ enum AdapterSource: Sendable, Equatable {
 struct AdapterSpec: Sendable, Equatable {
     var source: AdapterSource
     init(source: AdapterSource)
+}
+```
+
+**Speed helpers without a second model** (3.1, `LocalLMLabSDKInference`). An *MTP head* is a model's own
+multi-token-prediction head: it reads the base model's hidden state, so it works only with the model it was made for
+(Qwen3.5 / Qwen3.8, Gemma 4). *Prompt lookup* drafts words copied from the conversation, for a reply that rewrites or
+quotes pasted text. Both need the prompt cache, are off until paired, and take effect on the next session for the
+base repo. A paired head wins over a speed-helper model, and a head the SDK recommends wins over prompt lookup.
+
+```swift
+struct MTPDraftSpec: Sendable, Equatable {        // 3.1
+    var headRepoID: String                         // the head's repo; download it first
+    init(headRepoID: String)
+}
+struct PromptLookupSpec: Sendable, Equatable {    // 3.1; Qwen3.5 / Qwen3.8 and Gemma 4, others ignore it
+    var maxDraftTokens: Int                        // words proposed per round
+    var minimumNewCharacters: Int                  // runs only on a turn that brought at least this much new text
+    init(maxDraftTokens: Int = 8, minimumNewCharacters: Int = 1_500)
+}
+struct MLXCallSpeed: Sendable, Equatable {        // 3.1: how fast the latest model call decoded
+    let generationTokens: Int
+    let tokensPerSecond: Double
+    let draftsProposed: Int?; let draftsAccepted: Int?; let rounds: Int?   // nil without a speed helper
+    var acceptedShare: Double? { get }
+}
+extension MLXModelProvider {
+    static var lastCallSpeed: MLXCallSpeed? { get }   // 3.1: the latest call's; nil until one finishes. Process-wide
+    static var lastMTPReport: String? { get }         // 3.1: "MTP", "MTP not used: <reason>", or nil with no head paired
 }
 ```
 
@@ -661,16 +711,66 @@ enum MLXUsageMetadataKey {
     static let residentMemoryBytes: String    // Int — MLX active memory as the turn's first round began
     static let peakMemoryBytes: String        // Int — peak during the turn; peak − resident = what the run needed
     static let gpuMemoryLimitBytes: String    // Int — what macOS lets the GPU use
+    // 3.1
+    static let cacheMemoryBytes: String       // Int — the most MLX's buffer cache held as a round ended
+    static let kvGrowthStep: String           // Int — whole-chat KV growth step, in tokens
+    static let systemFreeBytes: String        // Int — the Mac's least free memory as rounds ended
+    static let systemCompressedBytes: String  // Int — its most compressed memory
+    static let systemSwapins: String          // Int — swap-ins during the turn
+    static let systemPageins: String          // Int — page-ins during the turn
 }
 struct MLXPrefillActivity: Sendable, Equatable {   // a prompt being read (prefilled) right now
     let repoID: String
     let promptTokens: Int      // the whole conversation so far, tools and results included
     let modelCall: Int         // 1 for the first call of the turn, higher after each tool round
     let startedAt: Date
+    var readTokens: Int        // 3.1: read so far, when the prefill reports it (chunked); else 0
     init(repoID: String, promptTokens: Int, modelCall: Int, startedAt: Date)
 }
 enum MLXPrefillMonitor {
     static var active: [MLXPrefillActivity] { get }   // oldest first; poll it while a turn shows no output
+}
+enum MLXActivityMonitor {      // 3.1
+    static var now: String? { get }   // "loading … 45%", "reading a 19,025-token prompt, 8,192 read"; nil when idle.
+                                      // Pass it as GenerationWatch.activity so a slow load isn't taken for a stall
+}
+```
+
+**Live speed** (3.1). `LiveCallSpeed` (in `LocalLMLabSDKCore`, so a view can draw it without the inference module) is
+one model call's speed while it runs. `MLXSpeedMeter` fills it for MLX models. Poll it a few times a second while a
+speed panel is open; Components' `LiveSpeedView` draws it.
+
+```swift
+// LocalLMLabSDKCore
+struct LiveCallSpeed: Sendable, Equatable {
+    enum Phase: String, Sendable { case readingPrompt, thinking, answering, callingTool, finished }
+    var model: String                       // the repo id
+    var modelCall: Int                      // 1 for a turn's first call, higher after each tool round
+    var phase: LiveCallSpeed.Phase
+    var startedAt: Date; var firstTokenAt: Date?; var finishedAt: Date?
+    var promptTokens: Int                   // the whole prompt
+    var restoredTokens: Int                 // restored by the prompt cache, not read again
+    var readTokens: Int                     // read so far (chunked prefill); else 0
+    var generatedTokens: Int                // thinking included
+    var thinkingTokens: Int
+    var recentTokensPerSecond: Double?      // the last couple of seconds: the "now" figure
+    var averageTokensPerSecond: Double?     // first token to now; the runtime's own figure once the call ends
+    var draftsProposed: Int?; var draftsAccepted: Int?   // speed helper or prompt lookup; nil without one
+    init(model: String, modelCall: Int, phase: LiveCallSpeed.Phase = .readingPrompt, startedAt: Date, promptTokens: Int,
+         restoredTokens: Int = 0, readTokens: Int = 0, generatedTokens: Int = 0, thinkingTokens: Int = 0)
+    var timeToFirstToken: TimeInterval? { get }
+    var newPromptTokens: Int { get }        // promptTokens − restoredTokens
+    var promptTokensPerSecond: Double? { get }
+    var draftAcceptedShare: Double? { get }
+    var answerTokens: Int { get }           // generatedTokens − thinkingTokens
+}
+
+// LocalLMLabSDKInference
+enum MLXSpeedMeter {
+    static var isLive: Bool                 // off by default: turn it on while a speed panel shows, off after
+    static func latest(for repoID: String) -> LiveCallSpeed?   // the call running, or the last one; nil before any
+    static var latest: LiveCallSpeed? { get }                  // the latest metered call of any model
+    static var isDebugBuild: Bool { get }   // an unoptimized SDK build, whose decode speeds read about 20% low
 }
 ```
 
@@ -696,7 +796,12 @@ struct LocalLMLabSession: Sendable {
     var citations: [Citation] { get }               // web-search sources accumulated this session
     func reconcileServerToolArtifacts()             // re-derive citations/events after a turn run on languageModelSession
     var contextBudget: ContextBudget { get }
-    func cancel()
+    func cancel()                                   // ends the session for good
+    func stopTurn()                                 // 3.1: Stop — ends the turn in flight; the session takes the next message.
+                                                    // Cancel the task running the turn too
+    var generationWatch: GenerationWatch            // 3.1: how each turn's model call is watched; default .turn (Chat core)
+    var lastTurnMetrics: [String: String] { get }   // 3.1: the provider's usage numbers for the latest turn, as text
+                                                    // (MLX: the mlx.* keys); empty before a turn or with none
     func waitUntilCallsEnd() async                  // the provider's calls have returned; respond/streamResponse wait on
                                                     // it themselves — call it before sending on languageModelSession
     @discardableResult
@@ -806,9 +911,12 @@ struct SessionOptions: Sendable, Equatable {
     var minP: Double?                    // MLX only
     var repetitionPenalty: Double?       // MLX only; nil = disabled — the loop/repeat fix
     var repetitionContextSize: Int?      // MLX only — how far back repetitionPenalty looks
-    var prefillStepSize: Int?            // MLX only — prefill chunk size; time-to-first-token, not output text
+    var prefillStepSize: Int?            // MLX only — prefill chunk size; time-to-first-token, not output text.
+                                         // Lowered to 512 for Qwen4 (see the CHANGELOG, 3.1)
     var maxModelCallsPerTurn: Int?       // MLX only — nil: the provider's (16); Int.max: no limit
     var bypassPromptCache: Bool          // read every prompt in full and keep nothing (a benchmark); default false
+    var thinkingBudget: Int?             // 3.1, MLX only — the most tokens a reply thinks before it moves to its answer,
+                                         // without changing the prompt; nil: no cap. Not an init parameter: set it on the value
     init(webSearch: Bool = false, webSearchMaxUses: Int? = nil, webSearchAllowedDomains: [String] = [],
          webSearchBlockedDomains: [String] = [], effort: Effort? = nil, temperature: Double? = nil,
          topP: Double? = nil, maxOutputTokens: Int? = nil, userLocation: UserLocation? = nil,
@@ -890,7 +998,8 @@ struct MLXPromptCache: Sendable, Equatable {
                                            // memory + SSD: survives eviction and relaunch; only for models whose exact
                                            // revision is known (pinned, or one downloaded snapshot)
     static let verifiedModelTypes: Set<String>   // config.json model_types checked live: qwen3_5, qwen3, qwen3_moe,
-                                                 // llama, nemotron_h, nemotron_h_puzzle
+                                                 // llama, nemotron_h, nemotron_h_puzzle; 3.1 adds gemma4, gemma4_text,
+                                                 // gemma4_unified, inkling2_loop, prism_hadamard_qwen35, qwen4_moe
     static let defaultBudgetFraction: Double     // 0.25 of the GPU limit, capped at half the headroom the weights leave
 }
 enum MLXPromptCacheStorage: Sendable, Equatable {
@@ -929,7 +1038,8 @@ extension MLXModelProvider {
 }
 struct MLXPromptCacheModelStatus: Sendable, Equatable {
     enum State: Sendable, Equatable {
-        case notSupported(reason: String)   // memory can't be saved and rewound (e.g. sliding-window layers)
+        case notSupported(reason: String)   // memory can't be saved and rewound; sliding-window layers are
+                                            // supported since 3.1 (Gemma 4)
         case untested                       // .automatic runs the self-test on first use
         case selfTested(passed: Bool)
         case verified(MLXPromptCacheModelStatus.Source)
@@ -1332,6 +1442,7 @@ struct DecisionCalibration: Sendable, Hashable, Codable {   // a temperature per
     func apply(_ probabilities: [Double], kind: DecisionCalibration.Sample.Kind) -> [Double]
     static func apply(_ p: [Double], temperature t: Double) -> [Double]
 }
+// 3.1: DecisionToolMatcher(calibration:) and DecisionToolMatcher.fittedCalibrations take one: see Dynamic tools, "Matchers".
 struct DecisionQuestionSet: Sendable, Hashable, Codable {   // JevDK's "Export Questions…"
     static let currentFormat: Int
     var format: Int; var name: String; var questions: [DecisionQuestion]; var tuning: DecisionQuestionSet.Tuning?
@@ -1418,11 +1529,36 @@ protocol ArgumentCheckedTool: Tool {                             // refuses impo
     func argumentRefusal(for arguments: GeneratedContent) -> String?   // what to tell the model instead; nil = fine
 }
 protocol OriginTaggedTool: Tool { var toolOrigin: ToolOrigin { get } }   // your own MCP-backed Tool keeps .mcp origin and MCP policy
+
+// 3.1: what a call does, in words, for its row in a chat
+struct ToolStatusText: Codable, Sendable, Equatable {
+    var doing: String                  // "Checking your calendar"
+    var done: String                   // "Checked your calendar"
+    init(doing: String, done: String)
+}
+protocol ToolStatusTextProviding: Tool {   // 3.1; the built-in tools conform
+    func statusText(for arguments: GeneratedContent?) -> ToolStatusText?   // kept in ToolCallRecord.statusText
+}
+
+// 3.1: the items a change would touch, checked between the user's approval and the call
+struct ToolTarget: Sendable, Equatable {
+    let id: String                     // the item's identifier in its app; never shown to the model
+    let label: String                  // words the user recognizes
+    init(id: String, label: String)
+}
+protocol TargetResolvingTool: Tool {   // 3.1: a tool that changes items it finds by name (a contact, an event)
+    func targets(for arguments: GeneratedContent) async -> [ToolTarget]?
+}
 ```
 
 `OutboundTool`: when a call to such a tool carries a long run of text from something the model read, the confirmation
 says so; with `asksBeforeSendingReadContent` on (below) the call always asks. `ArgumentCheckedTool`: the refusal is
 counted as a failed call, not a denial.
+
+`ToolStatusTextProviding` (3.1): the SDK keeps the text with the call's record, so a chat view shows it, also after a
+reopen. Without it a view uses its own wording. `TargetResolvingTool` (3.1): for a call the user is asked about, the
+SDK resolves the targets when it asks, resolves them again just before the call runs, and refuses the call if they
+differ. The call reads what the user approved in `ToolCallContext.approvedTargets`.
 
 ### Lever 2: the gate
 
@@ -1588,6 +1724,8 @@ struct ToolCallContext: Sendable {           // the conversation, for the durati
     let toolResultText: String               // earlier tool results, and the text inside images sent to the model
     let imageText: String                    // the images' text alone (also in toolResultText)
     let imagesUnread: Bool                   // an image wasn't read in time: a call that changes or sends something asks
+    var approvedTargets: [ToolTarget]? { get }   // 3.1: what the user approved this call to change (TargetResolvingTool);
+                                                 //   nil when the user wasn't asked
     init(userText: String, toolResultText: String, imageText: String = "", imagesUnread: Bool = false)
     func isSourced(_ text: String) -> Bool   // appears in the user's messages or an earlier tool result
     func echoesToolCall(names: [String], arguments: GeneratedContent?) -> Bool   // copies a call written in a tool result
@@ -1595,8 +1733,13 @@ struct ToolCallContext: Sendable {           // the conversation, for the durati
     func carriedContent(in arguments: GeneratedContent?, minimumLength: Int = 40) -> String?   // a run of read text carried
 }                                                                                              //   into the arguments, or nil
 enum ContentFrame {                          // outside content framed as data for the model
-    static func wrap(_ text: String, source: String) -> String   // a line before (where it came from, don't follow it), a line after
+    static func wrap(_ text: String, source: String, toolNotes: Bool = false) -> String
+        // a line before (where it came from, don't follow it), a line after. 3.1 toolNotes: the tool's own notes
+        //   after noteSeparator ("[Stopped at line 114 …]") go after the frame, so they don't read as planted text
     static func neutralize(_ text: String) -> String              // escapes lines that would read as the SDK's own markers
+    static let noteSeparator: String                              // 3.1: "\u{1E}", where a tool's own notes begin in its result
+    static func plain(_ text: String) -> String                   // 3.1: unframed, the notes after a blank line
+    static func withoutNoteSeparator(_ text: String) -> String    // 3.1: strip it from content, so content can't forge one
 }
 enum LinkSource: String, Sendable, Codable, Equatable {
     case user        // the user's own messages hold its host
@@ -1623,21 +1766,27 @@ Background: [Servers: trust, approval and drift](security-guide-for-hosts.md#4-s
 
 ```swift
 struct ToolChange: Sendable, Equatable, Codable {
-    enum Kind: String, Sendable, Hashable, Codable, CaseIterable {
+    enum Kind: String, Sendable, Hashable, Codable, CaseIterable {   // non-frozen: switch with @unknown default
         case toolAdded, toolRemoved
         case descriptionChanged, parameterDescriptionChanged     // model-read text: where injected text hides
+        case schemaTextChanged                                   // 3.1: other model-read text in a tool's input schema
         case optionalParameterAdded, requiredParameterAdded, parameterRemoved, parameterTypeChanged
         case enumNarrowed, enumWidened                           // a widened enum can be a new power
         case impactEscalated, impactLowered                      // the tool's hints got worse / safer
         case outputSchemaChanged
         case serverIdentityChanged                               // the server reports a different name
         case shadowing                                           // a new tool has the same name as another server's tool
+        // 3.1: resources and templates, whose text goes into the server's read tool
+        case resourceAdded                                       // a template lets the model read every address it matches
+        case resourceRemoved
+        case resourceTextChanged                                 // a resource's title, name or description
     }
     let kind: Kind
-    let tool: String?          // nil for a change to the server itself
+    let tool: String?          // nil for a change to the server itself or to one of its resources
+    let resource: String?      // 3.1: the resource's URI or the template's URI template, for the resource kinds
     let detail: String         // for a review sheet or a log
     let action: DriftAction    // the policy's action, resolved when the drift was found
-    init(kind: Kind, tool: String?, detail: String, action: DriftAction = .askNow)
+    init(kind: Kind, tool: String?, resource: String? = nil, detail: String, action: DriftAction = .askNow)
 }
 enum DriftAction: Int, Sendable, Codable, Comparable, CaseIterable {   // mildest to strongest (raw values are fixed, not the order)
     case accept                 // take it silently
@@ -1662,12 +1811,17 @@ struct DriftPolicy: Sendable, Equatable {          // a kind with no action asks
          toolOverrides: [ToolRef: DriftAction] = [:])
     func action(for kind: ToolChange.Kind, server: MCPServerID, tool: String?) -> DriftAction
     static let standard: DriftPolicy     // text changes and worse impact ask; new tools, shadowing, wider enums held;
-                                         //   call-breaking changes taken and logged; a new server name blocks
+                                         //   call-breaking changes taken and logged; a new server name blocks;
+                                         //   3.1: a new resource held, changed resource text asks, a removed one logged
     static let strict: DriftPolicy       // everything asks except a removed tool; a new name or shadowing blocks
     static let permissive: DriftPolicy   // text changes taken and logged; new tools still held, worse impact still asks,
 }                                        //   a safer label still waits, a new name still blocks
 enum DriftCause: String, Sendable, Codable { case connect, liveUpdate, restore, policyChange }   // what brought the new list
 ```
+
+Drift on resources (3.1): a held resource or template is in `MCPServerState.heldResources`. It isn't listed in the
+server's read tool and can't be read by address until `acceptDrift(server:)`. `ToolChange.Kind` gains cases from
+release to release: a `switch` that lists every case needs `@unknown default` as well.
 
 ### The audit stream
 
@@ -1803,6 +1957,8 @@ extension LocalLMLabSession {
     // per turn
     func pinTools(_ refs: Set<ToolRef>)                    // offer these next turn whatever the selector picks (a clarify answer); gates still apply
     func skipForNextTurn(permissions: Set<PluginPermission> = [], servers: Set<MCPServerID> = [])   // leave these out next turn (after a declined card)
+    func noteAccessGranted(_ permissions: Set<PluginPermission>)   // 3.1: tell the model, ahead of the next message only, that
+                                                           // the user just allowed these (a message resent after Allow)
     func markPromptCacheCold()                             // next selection: the prompt isn't cached, so a stale guess can be dropped for free
 
     // continuing a conversation in a new session (relaunch, model switch, edit, regenerate)
@@ -1838,6 +1994,16 @@ protocol ToolPlugin: Sendable {
     var defaultApproval: ToolApproval { get }              // default .ask(atOrAbove: .mutate, by: .user)
     var runsExternalPrograms: Bool { get }                 // default false; true: offered only while the app allows external programs
     var returnsUntrustedContent: Bool { get }              // default false; true: results framed as data when framesUntrustedContent is on
+    var optionGroups: [ToolOptionGroup] { get }            // 3.1: arguments its tools take only when a conversation needs them; default []
+    func makeTools(groups: Set<String>) -> [any Tool]      // 3.1: its tools with those groups' arguments added; default makeTools()
+}
+
+struct ToolOptionGroup: Sendable, Equatable {              // 3.1
+    let id: String
+    let tools: [String]                                    // the tools whose arguments it adds to
+    let triggers: [String]                                 // regular expressions; a message matching one picks the group
+    init(id: String, tools: [String], triggers: [String])
+    func isPicked(by text: String) -> Bool                 // a pattern that doesn't compile never matches
 }
 
 struct PluginID: RawRepresentable, Hashable, Codable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
@@ -1861,8 +2027,15 @@ struct CapabilityCard: Sendable, Equatable {
     var names: [String]                                    // words that name it ("files", a workspace's name): picked without asking the matcher
     var nameFolders: [URL]                                 // file names in these folders name it too ("what's in inventory.py")
     var namedByRequests: Bool                              // the user's words show when it's needed: dropped sooner when unused
+    // 3.1: wording for a decider (DecisionToolMatcher); SystemToolMatcher never reads it
+    var deciderTopic: String?                              // the end of "Is the text about …?"
+    var deciderQuestion: String?                           // the whole yes/no question; when set, the only source question asked
+    var deciderOption: String?                             // its option in "What is the text about?" across every source
     init(summary: String, fileTypes: [UTType] = [], keywords: [String] = [], handlesWebLinks: Bool = false,
-         essentialTools: [String] = [], names: [String] = [], nameFolders: [URL] = [], namedByRequests: Bool = false)
+         essentialTools: [String] = [], names: [String] = [], nameFolders: [URL] = [], namedByRequests: Bool = false,
+         deciderTopic: String? = nil)
+    func asking(_ question: String) -> CapabilityCard      // 3.1: this card with deciderQuestion set
+    func choosing(_ option: String) -> CapabilityCard      // 3.1: this card with deciderOption set
     static func mostSpecific(_ cards: [CapabilityCard], for type: UTType) -> [Int]   // indices of the cards that handle `type`, most specific only
 }
 
@@ -1912,6 +2085,12 @@ struct NotesPlugin: ToolPlugin {
 }
 lab.tools.add(NotesPlugin(), enabled: true)
 ```
+
+Option groups (3.1) keep a small model's prompt short: a plug-in's extra parameters (a place or a repeat on an event)
+reach the model only when the conversation needs them. When a message matches a group's `triggers`, the session keeps
+that group for the rest of the conversation and calls `makeTools(groups:)` with every group picked so far. Each
+change rebuilds the plug-in's tools, so the whole conversation is read again, as when a tool is added.
+`ToolPreparation.optionGroups` reports them.
 
 ### What a selector sees: `ToolRef`, `SelectableTool`, `SelectableSource`, `ToolSelectionRequest`
 
@@ -2022,6 +2201,9 @@ protocol ToolMatcher: Sendable {
     // nil (the default): no opinion, the additions stand
     func scoreAdditions(_ need: String, earlierPrompts: [String], inUse: [SelectableSource],
                         sources: [SelectableSource]) async throws -> [ToolRef.Source: Double]?
+    // 3.1: scoreSources mid-conversation, with the user's previous message, so a short follow-up can be placed.
+    // The default ignores `previous`
+    func scoreSources(_ need: String, previous: String?, sources: [SelectableSource]) async throws -> [ToolRef.Source: Double]
 }
 
 struct ToolScores: Sendable, Equatable {
@@ -2044,8 +2226,29 @@ struct DecisionToolMatcher: ToolMatcher {                  // a decision model t
     let name: String                                       // "decision", or "decision (<model>)" on a lab route
     init(limits: DecisionLimits = DecisionLimits(maxQuestions: 64, maxChoiceCriteria: 26, maxScoreLevels: 10),
          keywordAgreement: Double? = 0.7,                  // keyword score at which the decider's "none of these tools" is overruled; nil: off
-         compactSummaryAbove: Int? = 800, name: String = "decision", decide: @escaping Decide)
-    @MainActor init(lab: LocalLMLab, route: RouteName, keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800)   // that route's limits
+         compactSummaryAbove: Int? = 800, name: String = "decision",
+         calibration: DecisionCalibration = .none,         // 3.1 parameters from here to decide:
+         calibratesToolChoice: Bool = false, asksPluginsForTools: Bool = false, asksWhichSource: Bool = true,
+         readsPreviousMessage: Bool = true, decide: @escaping Decide)
+    @MainActor init(lab: LocalLMLab, route: RouteName, keywordAgreement: Double? = 0.7, compactSummaryAbove: Int? = 800,
+                    calibration: DecisionCalibration? = nil)   // that route's limits; calibration nil (3.1): the fitted one
+                                                               //   for the route's model, if any
+    // 3.1
+    let calibration: DecisionCalibration                   // applied to the decider's answers before they become scores
+    let calibratesToolChoice: Bool                         // also to the tools choice (off: only the yes/no source questions)
+    let asksPluginsForTools: Bool                          // off: a plug-in whose source question passes is offered whole
+    let asksWhichSource: Bool                              // also ask one choice across every source (CapabilityCard.deciderOption)
+    let readsPreviousMessage: Bool                         // mid-conversation, also read the latest message after the previous one
+    static let fittedCalibrations: [ModelID: DecisionCalibration]   // fitted by the SDK on its own questions, per decider
+                                                                    //   at one revision, with OpenJev's default wrapper
+    var recommendedSourceThreshold: Double? { get }        // the ToolMatchingOptions.sourceThreshold for these scores: 0.5
+                                                           //   once calibrated, else nil (the options' default)
+    var recommendsAdditionCheck: Bool { get }              // whether ToolMatchingOptions.additionThreshold suits it: not once calibrated
+    static let whichSourceQuestion: String; static let whichSourceNone: String
+    static func topicQuestion(_ topic: String) -> String
+    static func additionQuestion(_ question: String) -> String
+    static func topicAdditionQuestion(_ topic: String) -> String
+    static func withPrevious(_ latest: String, _ previous: String) -> String
 }
 
 struct KeywordToolMatcher: ToolMatcher {                   // no model: a source named in the message scores 1, then card keywords, summary, tool names
@@ -2057,6 +2260,10 @@ struct KeywordToolMatcher: ToolMatcher {                   // no model: a source
 `SystemToolMatcher` needs nothing downloaded. `DecisionToolMatcher` sends the message and your tool descriptions to
 whatever backs the route, so a hosted decider sees them. `KeywordToolMatcher` is fast and predictable but misses
 paraphrases. Matcher questions are about the request, never about current facts.
+
+A calibrated `DecisionToolMatcher` (3.1) scores on a different scale: set `ToolMatchingOptions.sourceThreshold` to its
+`recommendedSourceThreshold`, and `additionThreshold` to nil when `recommendsAdditionCheck` is false. A fitted
+calibration holds only for its model at the revision it was fitted on.
 
 To run `DecisionToolMatcher` on Apple's on-device model, register `SystemDecisionProvider`. It answers by guided
 generation, so its answers are all or nothing (`DecisionFidelity.generated`); questions are batched to fit the model's
@@ -2140,12 +2347,15 @@ struct ToolPreparation: Sendable, Equatable {
     var addedMidChat: [String]                             // new this turn, mid-conversation, by model-visible name
     var changedMidChat: [String]                           // offered both turns, description changed
     var heldForReview: [String]                            // left out pending drift review, as "tool on Server"
+    var optionGroups: [PluginID: [String]]                 // 3.1: option groups of the plug-ins offered this turn
+    var optionGroupsAdded: [PluginID: [String]]            // 3.1: and those this turn added
     var workspacesNow: [String]?                           // the user's workspaces now; nil if the chat never had one
     // notes for the model, nil when there is nothing to say:
     var workspacesNote: String? { get }                    // the current workspaces, every turn
     var newToolsNote: String? { get }                      // which tools are new, and that an earlier "I can't" is out of date
     var changedToolsNote: String? { get }                  // a tool it had changed mid-conversation
     var heldForReviewNote: String? { get }                 // a tool waits for the user's review
+    var requestedToolsNote: String? { get }                // 3.1: the turn runs again with tools the model asked for: use them now
     var heldBackNote: String? { get }                      // a fitting service was held back because it wasn't named: ask, don't guess
     var noToolsNote: String? { get }                       // no tools at all: say plainly what can't be done
 }
@@ -2206,7 +2416,8 @@ struct ToolRequest: Sendable, Equatable, Codable {         // one requestTools c
     var need: String                                       // what the model asked for
     var added: [ToolRef]                                   // tools it added; empty: nothing fit
     var forNextMessage: Bool                               // the turn had already changed something, so the tools come with the next message
-    init(need: String, added: [ToolRef], forNextMessage: Bool = false)
+    var alreadyOffered: [ToolRef]                          // 3.1: nothing added because the tools that fit were offered already
+    init(need: String, added: [ToolRef], forNextMessage: Bool = false, alreadyOffered: [ToolRef] = [])
 }
 
 struct TurnRoomReport: Sendable, Equatable, Codable {      // LocalLMLabSession.lastTurnRoom
@@ -2554,15 +2765,16 @@ struct MCPLocalServerStart: Sendable {        // handed to lab.mcp.localServerSt
 ## Connectors (Calendar, Reminders, Contacts, Location)
 
 The data layer behind the Calendar, Reminders, Contacts and Location tools and plug-ins, all in `LocalLMLabSDKCore`.
-Use `Connectors` (or `lab.connectors`) for the permission lifecycle, and each connector's own type for its data.
+Use `SystemPermissions` (or `lab.connectors`) for the permission lifecycle, and each connector's own type for its data.
 Reach for these directly only when you write your own tools (Path B); the ready-made tools and plug-ins below already
 call them. Setup (usage strings, entitlements) and the permission flow are in
 [Connectors](sdk-guide.md#connectors-calendar-reminders-contacts-location) and
 [Setup for Calendar and Reminders](sdk-guide.md#setup-for-calendar-and-reminders).
 
-### The permission facade: `Connectors`, `lab.connectors`
+### The permission facade: `SystemPermissions`, `lab.connectors`
 
-The same three calls for every connector. `restricted` (new in 3.0) means the Mac's administrator or Screen Time
+`SystemPermissions` is 3.1's name for 3.0's `Connectors`, which remains as a deprecated `typealias` with the same
+functions. The same three calls for every connector. `restricted` (new in 3.0) means the Mac's administrator or Screen Time
 turned the access off: the user can't turn it on in System Settings, so don't send them there.
 
 ```swift
@@ -2573,15 +2785,21 @@ struct ConnectorAccessResult: Sendable {
     var needsSystemSettings: Bool   // denied before: only System Settings can grant it now
     var restricted: Bool            // turned off by a management profile or Screen Time; default false
 }
-enum Connectors {
+enum SystemPermissions {
     static func isAuthorized(_ connector: Connector) -> Bool
+    static func status(_ connector: Connector) -> (authorized: Bool, restricted: Bool)   // 3.1
     // On "granted", returns only once isAuthorized(connector) agrees (the system can report the old status for a moment)
     static func requestAccess(_ connector: Connector) async -> ConnectorAccessResult
     static func isRestricted(_ connector: Connector) -> Bool
     static func openSystemSettings(for connector: Connector)
+    // 3.1: the stores the ready-made tools read and write through, renewed after a fresh grant
+    static var calendarStore: EKEventStore { get }
+    static var remindersStore: EKEventStore { get }
+    static var contactStore: CNContactStore { get }
 }
+@available(*, deprecated, renamed: "SystemPermissions") typealias Connectors = SystemPermissions
 
-// lab.connectors: the same calls, forwarded to Connectors
+// lab.connectors: the same calls, forwarded to SystemPermissions
 @MainActor struct ConnectorsFacade {
     func isAuthorized(_ connector: Connector) -> Bool
     func requestAccess(_ connector: Connector) async -> ConnectorAccessResult
@@ -2948,6 +3166,9 @@ Every plug-in has `let id: PluginID`, `let displayName: String`, a `card: Capabi
 ([Content is content](security-guide-for-hosts.md#5-content-is-content)). Where a plug-in sets no `defaultApproval`,
 the protocol's default applies: ask the user at `.mutate` and above.
 
+In 3.1 Core's Clock, Weather, Calendar, Reminders, Contacts and Location plug-ins keep their 3.0 tools, frozen. The
+open tools package below has the same six with option groups. Use one copy of each.
+
 ```swift
 // --- no permission -------------------------------------------------------
 struct ClockPlugin: ToolPlugin {        // id "locallmlab.clock", "Clock"
@@ -3057,6 +3278,73 @@ struct WebPlugin: ToolPlugin {          // id "locallmlab.web", "Web"; returnsUn
 
 The content plug-ins' tools and types are in [Web, documents, images and tables](#web-documents-images-and-tables);
 `Workspace` and the saved list behind `WorkspacesPlugin` are in [Saved workspaces](#saved-workspaces).
+
+### The open tools package: `LocalLMLabSDKTools` (3.1)
+
+Calendar, Reminders, Contacts, Weather, Clock and Location as plug-ins, shipped as source (Apache 2.0) and built on
+Core's public API only. They have the same plug-in ids and tool names as Core's (`locallmlab.calendar`,
+`addCalendarEvent`), so saved chats and permissions carry over. Their extra fields come in option groups, sent to the
+model only when a conversation needs them, and you can add your own option without forking. Permissions, approvals
+and picking stay in Core. The [package README](../Tools/README.md) has the option groups, what each costs in
+tokens, and a worked example; the [`tool-options`](../examples/tool-options/) example runs it.
+
+```swift
+import LocalLMLabSDKTools
+
+enum SystemTools {
+    static func calendar(calendarNames: [String]? = nil, options: CalendarOptions = .standard) -> any ToolPlugin
+    static func reminders(listNames: [String]? = nil, options: ReminderOptions = .standard) -> any ToolPlugin
+    static func contacts(options: ContactOptions = .standard) -> any ToolPlugin   // an option's keys join every fetch
+    static func weather() -> any ToolPlugin
+    static func clock() -> any ToolPlugin
+    static func location() -> any ToolPlugin
+    static func all() -> [any ToolPlugin]               // the six, in Core's standard order
+    // ChatPlugins.standard(…, connectors: all()): a chat's standard plug-ins with these six in place of Core's
+    static func standard(files: URL, workspaces: [Workspace], defaultWorkspace: String?, filesPlugin: Bool,
+                         readsImages: Bool, looker: (any ImageLooking)? = nil) -> [any ToolPlugin]
+    // the clashes an options value would report (an argument name already in use), for a test
+    static func validate(calendar options: CalendarOptions) -> [OptionProblem]
+    static func validate(reminders options: ReminderOptions) -> [OptionProblem]
+    static func validate(contacts options: ContactOptions) -> [OptionProblem]
+}
+
+// Which option groups a plug-in's tools have: ours, less the ones removed, plus yours.
+struct CalendarOptions: Sendable {
+    static var standard: CalendarOptions { get }        // every group of ours, none added
+    func removing(_ groups: CalendarGroup...) -> CalendarOptions
+    func adding(_ options: CalendarOption...) -> CalendarOptions
+    var removed: Set<CalendarGroup> { get }; var added: [CalendarOption] { get }
+}
+enum CalendarGroup: String, CaseIterable, Sendable { case place, allDay, calendar, alerts, details, timeZone, repeats }
+// ReminderOptions / ReminderGroup (list, priority, alerts, details, repeats) and
+// ContactOptions / ContactGroup (labels, work, personal, links) have the same shape.
+
+// Your own option on the add and change tools: its arguments reach the model once a message matches its triggers.
+struct CalendarOption: Sendable {
+    enum Tool: Sendable, Hashable { case add, update }
+    init(id: String, tools: Set<CalendarOption.Tool>, arguments: [OptionArgument], triggers: [String],
+         covers: Set<CalendarGroup> = [],               // groups of ours it stands in for (their "can't set" wording goes)
+         impact: ToolImpact? = nil,                     // raises a call's rating, never lowers it
+         apply: (@Sendable (ToolArgumentValues, EKEvent) throws -> Void)? = nil,   // after ours, before the save
+         describe: (@Sendable (EKEvent) -> String?)? = nil)                        // its part of a listed event's line
+}
+// ReminderOption (EKReminder) is the same; ContactOption (CNMutableContact / CNContact) adds keys: the contact keys it reads.
+struct OptionArgument: Sendable {   // .string, .int, .bool, .strings, .ints (name, description), .choice(name, description, values)
+    let name: String; let description: String; let kind: OptionArgument.Kind
+}
+struct ToolArgumentValues: Sendable {   // what the model sent; an empty string counts as not given
+    func change(_ name: String) -> OptionChange<String>   // on a change: .keep, .remove or .set(value)
+    func changeList(_ name: String) -> OptionChange<[String]>
+    func string(_ name: String) -> String?; func int(_ name: String) -> Int?; func bool(_ name: String) -> Bool?
+    func strings(_ name: String) -> [String]?; func ints(_ name: String) -> [Int]?
+}
+enum OptionChange<Value: Sendable>: Sendable { case keep, remove, set(Value) }
+struct OptionError: Error, Sendable { init(_ message: String) }   // thrown from apply: nothing is saved; the model reads it
+struct OptionProblem: Sendable, Equatable { let argument: String; let option: String; let clashesWith: String }
+```
+
+A debug build stops with an assertion when an option's argument name clashes with another; a release build leaves
+the option out and logs it. Put `SystemTools.validate` in a test.
 
 ## Web, documents, images and tables
 
@@ -3496,6 +3784,11 @@ enum WorkspaceAccess {
         var replaceAll: Bool
         init(oldString: String, newString: String, replaceAll: Bool = false)
     }
+    // 3.1: replace what a regular expression matches, as sed 's/…/…/' does ($1 for a group), each line on its own.
+    // Changes nothing when nothing matches, or when it matches more than once without replaceAll. Returns the count.
+    @discardableResult @concurrent
+    static func editFileMatching(in root: URL, path: String, pattern: String, template: String, replaceAll: Bool,
+                                 limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> Int
     // Files only: a directory is refused, a symlink at the leaf is removed itself (never its target). Permanent.
     @concurrent static func deleteFile(in root: URL, path: String) async throws
     // The same checks, but moves the file to the user's Trash, where they can put it back; returns where it went
@@ -3514,8 +3807,10 @@ enum WorkspaceAccess {
     // Literal by default (ignoringCase for a case-blind literal); isRegex: an NSRegularExpression per line, each line
     // capped at limits.maxRegexInputBytes. include: an fnmatch glob on the relative path ("*.swift", "Sources/**").
     // Hidden entries, noise folders (build output, dependencies), symlinks and binary files are skipped.
+    // 3.1 countOnly: no matching lines, only how many lines matched in each file (counts), with no maxResults cap,
+    // as grep -c does.
     @concurrent static func search(in root: URL, query: String, isRegex: Bool = false, ignoringCase: Bool = false,
-                                   include: String? = nil, maxResults: Int = 200,
+                                   include: String? = nil, maxResults: Int = 200, countOnly: Bool = false,
                                    limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.SearchResult
     struct SearchMatch: Codable, Sendable, Equatable {
         var path: String                  // relative to root
@@ -3528,13 +3823,23 @@ enum WorkspaceAccess {
         var skippedTooLarge: [String]     // files over limits.maxFileBytes
         var scanBudgetExhausted: Bool     // limits.maxScanBytes ran out before every file was read
         var hitResultCap: Bool            // the count reached maxResults
+        var counts: [WorkspaceAccess.FileCount]   // 3.1, countOnly: per file that matched, in search order; a file
+                                                  //   include names alone is listed with 0 too
+        var filesIncluded: Int            // 3.1: files include let through; 0 with an include means it named nothing
     }
+    struct FileCount: Codable, Sendable, Equatable { var path: String; var count: Int }   // 3.1
     // An indented listing; maxDepth 1 lists the immediate children, deeper levels are elided with "…".
     // Symlinked folders are listed, not descended into. Behind WorkspaceTreeTool.
     @concurrent static func tree(in root: URL, subpath: String? = nil, maxDepth: Int = 2) async throws -> String
     // offset: a 0-based line index; limit: a line count. Lines come back with an "N\t" gutter. Behind ReadFileRangeTool.
     @concurrent static func readFileRange(in root: URL, path: String, offset: Int, limit: Int,
                                           limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> String
+    // 3.1: the last count lines, numbered as readFileRange numbers them, like tail
+    @concurrent static func readFileTail(in root: URL, path: String, count: Int,
+                                         limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> String
+    // 3.1: lines as readFileRange counts them; complete false: the scan budget ran out, so it has at least `lines`
+    @concurrent static func lineCount(in root: URL, path: String,
+                                      limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> (lines: Int, complete: Bool)
 
     // Bounds on one call's work. Pass a custom value to any entry point or workspace tool; the defaults suit a
     // coding assistant on a typical project.
@@ -3838,6 +4143,8 @@ enum LocalLMLabError: Error, LocalizedError {
     case mcp(detail: String)
     case connector(detail: String)          // Calendar / Reminders / Contacts / Location
     var errorDescription: String? { get }
+    var isGPUMemoryRefusal: Bool { get }    // 3.1: a .context refusal for GPU memory, not the context window
+    static let gpuMemoryDetailPrefix: String   // 3.1: how such a .context detail starts
     // LocalLMLabSDKInference:
     var isRejectedToolCall: Bool { get }    // the model wrote a tool call that couldn't be used (below)
 }
@@ -3963,6 +4270,7 @@ has dealt with it.
     private(set) var cards: [ChatCard]                 // the inline cards, each placed after a transcript entry
     var editingLastMessage: String?                    // the message being edited (the composer shows it); sending replaces the last turn
     private(set) var isCompacting: Bool                // earlier messages are being summarized; a message sent meanwhile waits
+    private(set) var isSummarizing: Bool               // 3.1: a handoff summary is being written (handoffSummary)
     // openSession: build the session now from the saved transcripts and the tools it last offered (else on the
     // first turn). cacheIsCold: nothing of this chat is in the prompt cache, so the next turn reads it all anyway.
     init(lab: LocalLMLab, store: ConversationStore, conversation: UUID, configuration: ChatConfiguration,
@@ -3982,11 +4290,18 @@ has dealt with it.
     static let setAsideNotice: String                  // shown under a message the model service failed on, when earlier results were set aside
     static func fileActivity(in entries: [HostTranscript.Entry]) -> [String]?   // what the Files plug-in did: "read code/README.md"
 
+    // --- continuing in another model (3.1) ---
+    var modelTranscript: Transcript? { get }           // the open session's model transcript, or the saved one
+    // A summary for a continuation: the chat's own model writes it when useModel and it can, else ChatHandoff.excerpt.
+    // Run it between turns; the chat doesn't change.
+    func handoffSummary(useModel: Bool = true) async -> ChatHandoff.Summary
+
     // --- cards (Components' ChatCardView calls these) ---
     func canRetry(_ card: ChatCard) -> Bool            // an empty-reply card offers Retry: last turn, no tool ran, no turn running
     func retry(_ card: ChatCard)                       // Retry on an empty-reply card: the turn again, from before it
     func resolve(_ card: ChatCard, resend: Bool)       // marks it dealt with; resend runs its message again (after a running turn)
-    func complete(_ card: ChatCard, notice: String?)   // an app-handled card done (an added workspace), with a notice after it
+    func complete(_ card: ChatCard, notice: String?, resend: Bool = false)   // an app-handled card done (an added workspace),
+                                                       // with a notice after it; 3.1 resend: send the card's message now
     func dismiss(_ card: ChatCard)                     // removes it
     func decline(_ card: ChatCard)                     // Don't Allow / Not Now: a card that stopped its message sends it without what it asked for
     func sendAsMessage(_ card: ChatCard)               // add-source / add-workspace card made from a message: send that message as written
@@ -3999,13 +4314,17 @@ has dealt with it.
     func openSystemSettings(for card: ChatCard)        // the Privacy & Security pane of the first access still missing
     func review(_ card: ChatCard, accept: Bool)        // a server's changed tools accepted or rejected; the message runs again
     // The add-tool card submitted (submitting is the approval): sign in if asked, list and keep its tools, disconnect.
-    func addSource(_ card: ChatCard, url: URL, name: String, authType: MCPAuthType, token: String?, trusted: Bool = false) async
+    // 3.1 headers: custom HTTP headers, stored in the Keychain; empty keeps what the server has (addServer(headers:))
+    func addSource(_ card: ChatCard, url: URL, name: String, authType: MCPAuthType, token: String?, trusted: Bool = false,
+                   headers: [String: String] = [:]) async
     func showAddSource(url: String = "", name: String = "") -> ChatCard   // an add-tool card, empty or prefilled (a toolbar button)
     func sendWithoutKey(_ card: ChatCard)              // the pasted-key card's Send Without It
 
     // --- compaction ---
     nonisolated static let compactionWindowShare: Double   // 0.6: at most this share of the window is read before compacting
     nonisolated static func compactionThreshold(_ configured: Int, window: Int?) -> Int   // compactsAbove, lowered for a small window
+    nonisolated static func compactionRoom(window: Int) -> Int   // 3.1: the most of window read before compacting: the share,
+                                                       // or as far as the next turn still fits under the tool limit if more
     func cancelCompaction()                            // stop a running compaction, chat unchanged (call before quitting)
 
     // --- labels ---
@@ -4032,7 +4351,10 @@ What a second app might choose differently comes in here. `makeSession` builds t
     var intents: Set<ComposerIntent.Kind>              // checks run on a message before it's a turn; default all
     var compactsAbove: Int?                            // 32_000: summarize earlier messages once the model reads more; nil never
     var compactionKeepsLast: Int                       // 3: messages kept word for word after a compaction
+    var compactionPolicy: CompactionPolicy?            // 3.1: where each model compacts (below); nil: compactsAbove for every model
     var isWorkspaceSaved: ((_ path: String) -> Bool)?  // a saved folder named in a message is a turn, not an add-workspace card
+    var useSavedWorkspace: ((_ path: String) -> String?)?   // 3.1: a message names a saved workspace: make it this chat's
+                                                       // before the turn and return its name, or nil
     var interceptMessage: ((String) -> ChatCard.Kind?)?   // the app's own check after intents: a card instead of a turn
     var saveModelTranscript: () -> Bool                // default true: a reopened chat continues where it left off
     var isRejectedToolCall: ((any Error) -> Bool)?     // an unusable tool call: the turn runs once more if no tool ran; nil never
@@ -4063,7 +4385,7 @@ One chat session as every SDK chat app builds it. Build one per session, because
 sessions, then call `makeSession(lab:restoring:dynamicTools:)` or hand it to `ChatConfiguration.standard`. It sets the
 session's `turnContext` (the clock, then `turnNotes`) and `toolContext` (the standard notes about the turn's tools, the
 image rule when an image is in play, then `toolNotes`). It also copies each property below onto the session member of the
-same name ([`LocalLMLabSession` in a chat](#locallmlabsession-in-a-chat-30-members), and [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker) for the tool-choice ones).
+same name ([`LocalLMLabSession` in a chat](#locallmlabsession-in-a-chat-30-and-31-members), and [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker) for the tool-choice ones).
 
 ```swift
 struct ChatSetup {
@@ -4080,12 +4402,15 @@ struct ChatSetup {
     var asksBeforeSendingReadContent: Bool             // false: trust decides; true: sending read text out always asks
     var permissionAsking: PermissionAsking             // .onCall
     var requestsTools: Bool                            // true: each turn also offers requestTools
+    var notesChanges: Bool                             // 3.1, true: each message starts with what the last reply changed
     var standingInstructions: (@Sendable () -> String)?   // the user's custom instructions, read on every message
     var retryOnContextOverflow: RetryPolicy            // RetryPolicy(maxRetries: 3, compact: ChatSetup.trimOldThenDropOldestHalf)
     var mcpAppHints: Bool                              // true: tool descriptions say when a tool shows an MCP App view
     var now: @Sendable () -> Date                      // the turn's clock (tests set it)
     var retriesEmptyReply: Bool                        // true (the session's own default is false)
     var trimsOldResults: Bool                          // true (the session's own default is false)
+    var summarizesInContext: Bool                      // 3.1, false: a compaction's summary is asked in the chat itself
+    var summaryWatch: GenerationWatch                  // 3.1, .turn: how compaction and handoff summaries are watched
     init(route: RouteName, instructions: String, authorizer: (any ToolCallAuthorizer)? = nil)
 
     var newChatInstructions: String { get }            // instructions + the standard missing-tool guidance (when on)
@@ -4117,8 +4442,10 @@ enum ChatPlugins {
     static let standardIDs: [PluginID]                 // every id `standard` can return, for settings lists
     // Clock, Weather, Calendar, Reminders, Contacts, Location, Documents, Tables, Web over `files` (the chat's
     // folder) and `workspaces`; + Images (readsImages, with looker for photos); + Files (filesPlugin).
+    // 3.1 connectors: the six on-Mac plug-ins to use; nil: Core's 3.0 ones (SystemTools.standard passes its own)
     static func standard(files: URL, workspaces: [Workspace], defaultWorkspace: String?,
-                         filesPlugin: Bool, readsImages: Bool, looker: (any ImageLooking)? = nil) -> [any ToolPlugin]
+                         filesPlugin: Bool, readsImages: Bool, looker: (any ImageLooking)? = nil,
+                         connectors: [any ToolPlugin]? = nil) -> [any ToolPlugin]
 }
 extension ImagesPlugin { static let pluginID: PluginID }      // "locallmlab.images"
 extension WorkspacesPlugin { static let pluginID: PluginID }  // "locallmlab.files"
@@ -4173,7 +4500,10 @@ enum ComposerIntent: Equatable, Sendable {
     enum Kind: Sendable, Hashable, CaseIterable { case addSource, addWorkspace, pastedKey }   // ChatConfiguration.intents
     var kind: Kind { get }
     // The first of kinds that text asks for, in order: server, folder, key. Server and folder only without attachments.
-    static func detect(_ text: String, hasAttachments: Bool = false, kinds: Set<Kind> = Set(Kind.allCases)) -> ComposerIntent?
+    // 3.1 bareTokens: the key check's last pattern (any 40+ character run of letters and digits); false for a long
+    // paste, whose commit hashes and ids would trip it
+    static func detect(_ text: String, hasAttachments: Bool = false, kinds: Set<Kind> = Set(Kind.allCases),
+                       bareTokens: Bool = true) -> ComposerIntent?
     static func addSource(in text: String) -> (url: String, name: String)?   // URL + a name for it; without a URL needs "add"/"connect"/"install"
     static func workspacePath(in text: String) -> String?   // the folder's standardized path, or nil
     static func withoutKeys(_ text: String) -> String?      // keys replaced by "[key removed]"; nil when there's none
@@ -4188,6 +4518,7 @@ enum ChatAttachments {
     static func text(of prompt: String) -> String      // the message without its attachment lines (and prompt line), for showing
     static func unreadable(_ url: URL, accepted: [UTType]) -> String?   // why url can't be attached, or nil (text under any name is fine)
     static func savePasted(_ text: String, in folder: URL) -> String?   // "Pasted text.txt", "Pasted text 2.txt"…; the file's name
+    static func isPasted(_ url: URL) -> Bool           // 3.1: a long paste savePasted saved
     static func lineBroken(_ text: String, width: Int = 500) -> String  // one long line broken near sentence ends, for line-range reads
     static func opening(of text: String, limit: Int = 300) -> String    // what's kept in the message when the rest is attached
     static let promptPrefix: String                    // "[From "
@@ -4219,6 +4550,10 @@ SwiftUI views observe it directly.
     func loadModel(_ id: UUID) -> Transcript?          // the model's transcript
     func save(_ id: UUID, shown: Data?, model: Transcript?)
     func search(_ query: String) -> [ConversationMeta] // titles and what was said
+    func searchInBackground(_ query: String) async -> [UUID]   // 3.1: search off the main thread, for a sidebar; cancelling
+                                                       // the calling task stops the scan and returns what it found
+    // 3.1: a new chat on `model` continuing `source`; its session starts from seed (ChatHandoff.seed). Source unchanged.
+    func createContinuation(of source: UUID, model: String, summary: ChatHandoff.Summary, seed: Transcript) -> ConversationMeta
 }
 
 struct ConversationMeta: Codable, Identifiable, Equatable, Sendable {   // meta.json
@@ -4233,6 +4568,8 @@ struct ConversationMeta: Codable, Identifiable, Equatable, Sendable {   // meta.
     var unansweredNotes: [Int: String]?        // why, when the chat can say better than the default note
     var compactions: [Int: ChatCompaction]?    // by the first turn kept word for word after each (a divider there)
     var extra: [String: String]?               // the app's own fields
+    var model: String?                         // 3.1: the chat's model (ModelID.description), for every reply; nil in older chats
+    var continuation: ChatContinuation?        // 3.1: set when this chat continues another
     init(id: UUID, title: String, created: Date, updated: Date)
     func isContentLink(_ url: URL) -> Bool     // url's host was linked only from content the model read: confirm before opening
 }
@@ -4267,7 +4604,8 @@ Optional fields decode as nil from conversations saved before they existed.
 
 When a chat grows long, `compactIfLong` folds its earlier messages into a summary that the model writes. The session
 then continues from the summary and the last few messages. The host transcript, which is what the user sees, doesn't
-change. `ChatController` runs it after a reply, past `ChatConfiguration.compactsAbove`. A turn whose model stops with
+change. `ChatController` runs it after a reply, past `ChatConfiguration.compactsAbove` (or, in 3.1, where
+`compactionPolicy` says). A turn whose model stops with
 no answer and no tool call is reported as an `EmptyReply`, not thrown.
 
 ```swift
@@ -4278,12 +4616,15 @@ extension LocalLMLabSession {
     // Run it between turns. If the summary can't be written, the earlier messages go without one.
     func compactIfLong(above tokens: Int, keepingLast: Int = 3, aimingBelow target: Int? = nil) async -> ChatCompaction?
     var lastTurnEmptyReply: EmptyReply? { get }   // set as a turn ends; cleared when the next starts; nil for a thrown or stopped turn
+    var lastTurnMadeChange: Bool { get }          // 3.1: a call in the latest turn changed something or sent data out
 }
 struct ChatCompaction: Sendable, Codable, Equatable {
     var summary: String?               // what this compaction added to the summary; nil when it couldn't be written
     var keptExchanges: Int             // exchanges kept word for word after it
     var date: Date
-    init(summary: String?, keptExchanges: Int, date: Date = Date())
+    var reason: CompactionReason?      // 3.1: the limit it reached first
+    var size: Int?                     // 3.1: tokens the model read for the chat just before it compacted
+    init(summary: String?, keptExchanges: Int, date: Date = Date(), reason: CompactionReason? = nil, size: Int? = nil)
 }
 struct EmptyReply: Sendable, Equatable {
     var reasoned: Bool                 // the model wrote reasoning before it stopped
@@ -4293,15 +4634,160 @@ struct EmptyReply: Sendable, Equatable {
     var announced: Bool                // a short line ending in a colon, announcing a step it didn't take
     var attempts: Int                  // times the turn was run, counting the first
     var repeated: Bool                 // the reply started repeating itself and was stopped
+    // 3.1
+    var stop: GenerationStop?          // why the watch stopped the reply (a loop, the window), when it did
+    var garbled: Bool                  // the tool call came out garbled on every try: the same card, with Retry
+    var detail: String?                // more about a garbled call, for a developer
+    var kept: String?                  // the start of what a stopped reply wrote (keptLimit characters at most), for the card
+    var keptCharacters: Int            // how long that reply was in all
+    static let keptLimit: Int          // 12_000
     init(reasoned: Bool, toolCalls: Int, retried: Bool = false, changedSomething: Bool? = nil,
-         announced: Bool = false, attempts: Int? = nil, repeated: Bool = false)
+         announced: Bool = false, attempts: Int? = nil, repeated: Bool = false,
+         stop: GenerationStop? = nil, garbled: Bool = false, detail: String? = nil, kept: String? = nil)
     var note: String { get }           // what the chat says (ChatCard.Kind.emptyReply)
+    var nudge: String { get }          // 3.1: said to the model, not the user, when the turn runs again
 }
 ```
 
-### `LocalLMLabSession` in a chat (3.0 members)
+**Where a chat compacts** (3.1). Set `ChatConfiguration.compactionPolicy` and each model compacts at its own measured
+start point, or earlier where its window share or this Mac's memory comes first. A model the policy has no start point
+for compacts by `compactsAbove`, as before.
 
-The members 3.0 adds to `LocalLMLabSession` for a chat. The rest of the session (`respond`, `hostTranscript`, `events`,
+```swift
+struct CompactionPolicy: Sendable {
+    var startPoints: [String: Int]                     // by ModelID.rawValue, in the model's tokens
+    var memoryLimit: (@Sendable (ModelID) -> Int?)?    // the longest chat this Mac holds (MLX: promptCapacity(for:)'s maxTokens)
+    init(startPoints: [String: Int] = CompactionPolicy.measured, memoryLimit: (@Sendable (ModelID) -> Int?)? = nil)
+    static let measured: [String: Int]                 // the start points that ship, each tested on a long chat
+    static let candidates: [String: Int]               // start points tried and not shipped, for the record
+    static let summarizesInContext: Set<String>        // models whose summary is asked in the chat itself
+    static let turnGrowth: Int                         // 8_000: room kept below the memory limit for the next turn
+    func limit(for model: ModelID, window: Int?, fallback: Int?) -> CompactionReason?
+}
+enum CompactionReason: Sendable, Codable, Equatable {  // the limit a chat reached first
+    case startPoint(Int)                 // the model's start point
+    case windowShare(Int, window: Int)   // ChatController.compactionWindowShare of the window
+    case memory(Int)                     // what this Mac's memory holds, less a turn's growth
+    case fixed(Int)                      // compactsAbove
+    var tokens: Int { get }              // the size it compacts past
+    var explanation: String { get }      // in words, for the compaction's divider
+}
+```
+
+### Watching a generation (3.1)
+
+A model call is stopped when it loops, fills its window, falls apart into broken words, or stalls. `WatchedGeneration`
+is how the SDK runs every free-text call: chat turns, compaction and handoff summaries. A provider that runs the model
+(`ModelProvider.watchesGenerations`; MLX) applies the rules itself and throws `GenerationStopped`; for the rest
+(Apple's on-device model, PCC, Claude) they are applied to the streamed text. A turn stopped for a loop runs again
+quietly `loopRetries` times, then ends with an `EmptyReply` card whose `stop` says why. Structured calls are not watched.
+
+```swift
+struct GenerationWatch: Sendable {               // the rules, set once
+    var stall: Duration?                         // nothing moved for this long; nil: no stall rule
+    var loopCheckFrom: Int                       // characters before loops are looked for
+    var recycledFor: Int                         // phrases recycled in other orders stop a call only past this many characters
+    var activity: (@Sendable () -> GenerationActivity?)?   // the host's word on what the model is doing; counts as movement
+    init(stall: Duration? = .seconds(60), loopCheckFrom: Int = 1_500, recycledFor: Int = 10_000,
+         activity: (@Sendable () -> GenerationActivity?)? = nil)
+    static let turn: GenerationWatch             // a turn's default: loops and the window, no stall rule
+}
+struct GenerationActivity: Sendable, Equatable { // e.g. from MLXActivityMonitor.now
+    var text: String
+    var patience: Duration?                      // a longer stall allowance while this lasts
+    init(text: String, patience: Duration? = nil)
+}
+struct GenerationStop: Sendable, Equatable, Codable {
+    enum Reason: String, Sendable, Equatable, Codable { case loopInThinking, loopInAnswer, window, stalled, brokenText }
+    var reason: GenerationStop.Reason
+    var detail: String                           // what was seen, for logs
+    init(_ reason: GenerationStop.Reason, detail: String)
+    var sentence: String { get }                 // for the user
+    var forWhatItWrote: Bool { get }             // a loop or broken words, not the window or a stall: run again quietly
+}
+struct GenerationStopped: Error, Sendable {      // a provider's own watch stopped the call
+    let stop: GenerationStop
+    init(_ stop: GenerationStop)
+    static func find(in error: any Error) -> GenerationStopped?   // through FoundationModels' wrapping
+}
+final class GenerationWatcher: @unchecked Sendable {   // applies a watch to one generation; locked
+    init(_ watch: GenerationWatch)
+    let watch: GenerationWatch
+    static let loopCheckEvery: Int
+    func stop(reasoning: String, answer: String, textRules: Bool = true) -> GenerationStop?   // textRules false: stall only
+    func stop(reply: String, textRules: Bool = true) -> GenerationStop?   // a reply with an inline <think> block
+    func stopAtEnd(reply: String) -> GenerationStop?
+    func check(reasoning: String, answer: String) -> String?
+}
+enum GenerationLoop {                            // a loop found from the text's own shape, with no list of phrases
+    static func find(in text: String) -> String?
+    static func repeatingUnit(_ text: String, minSpan: Int = 200) -> String?
+    static func repetition(in text: String) -> String?
+    static func repeatsTail(_ text: String) -> Bool
+    static func recycledShare(_ text: String) -> Double
+    static func brokenText(in text: String) -> String?   // writing that falls apart into broken words
+    static let brokenCheckFrom: Int
+}
+enum WatchedGeneration {
+    struct Progress: Sendable { var content: String; var inputTokens: Int?; var outputTokens: Int?; var metrics: [String: String] }
+    struct Outcome: Sendable {
+        var content: String; var inputTokens: Int?; var outputTokens: Int?; var metrics: [String: String]
+        var stop: GenerationStop?                // why it was stopped; nil when it finished
+    }
+    // Watch your own LanguageModelSession reply. providerWatches: the provider applies the text rules itself
+    static func run(_ session: LanguageModelSession, to prompt: Prompt, options: GenerationOptions = GenerationOptions(),
+                    watch: GenerationWatch, providerWatches: Bool = false,
+                    progress: (@Sendable (WatchedGeneration.Progress) async -> Void)? = nil) async throws -> WatchedGeneration.Outcome
+}
+```
+
+### Continuing a chat in another model (3.1)
+
+A chat keeps one model for all its replies. Moving the work to another model starts a new chat from a summary of the
+old one; the old chat stays as it was. Write the summary with `ChatController.handoffSummary(useModel:)` (the chat's
+own model) or `ChatHandoff.summary(of:lab:route:)` (another model), then call
+`ConversationStore.createContinuation(of:model:summary:seed:)`. Components' `ChatContinuationHeader` shows it.
+
+```swift
+struct ChatContinuation: Sendable, Codable, Equatable {   // ConversationMeta.continuation
+    enum Source: String, Sendable, Codable { case model, excerpt }   // a model wrote it, or the chat's own messages
+    var from: UUID; var fromTitle: String
+    var fromModel: String?
+    var summary: String?               // what the new chat's model reads in place of the old messages
+    var source: ChatContinuation.Source
+    var summarizedBy: String?          // the model that wrote it, when source is .model
+    var problem: String?               // why a model didn't write it, when source is .excerpt
+    var date: Date
+    init(from: UUID, fromTitle: String, fromModel: String?, summary: String?, source: ChatContinuation.Source,
+         summarizedBy: String? = nil, problem: String? = nil, date: Date = Date())
+    var summaryModel: String? { get }
+}
+enum ChatHandoff {
+    struct Summary: Sendable, Equatable {
+        var text: String?; var source: ChatContinuation.Source; var by: String?; var problem: String?
+        init(text: String?, source: ChatContinuation.Source, by: String? = nil, problem: String? = nil)
+    }
+    struct Progress: Sendable, Equatable { var activity: String?; var reasoning: Int; var answer: Int; var elapsed: Duration }
+    struct Outcome: Sendable, Equatable { var text: String?; var problem: String?; var cancelled: Bool }
+    // A summary by the model on `route`, in a session of its own with no tools. No time limit: stopped by `watch`
+    @MainActor static func summary(of transcript: Transcript, lab: LocalLMLab, route: RouteName,
+                                   watch: GenerationWatch = GenerationWatch(),
+                                   isCancelled: @escaping @MainActor @Sendable () -> Bool = { false },
+                                   progress: @escaping @MainActor @Sendable (ChatHandoff.Progress) -> Void = { _ in }) async -> ChatHandoff.Outcome
+    static func summarizer(leaving old: ModelID, for target: ModelID) -> ModelID?   // the larger by parameterBillions;
+                                                                                     // nil when a size is unknown
+    static func excerpt(_ transcript: Transcript) -> String?   // a summary with no model: earlier summary, then last messages
+    static func seed(instructions: String, summary: String?) -> Transcript   // what the new chat's session starts from
+    static func summary(in transcript: Transcript) -> String?
+}
+extension LocalLMLabSession {
+    func handoffSummary() async -> String?   // this session's model, in a session of its own; nil when it can't write one
+}
+```
+
+### `LocalLMLabSession` in a chat (3.0 and 3.1 members)
+
+The members 3.0 and 3.1 add to `LocalLMLabSession` for a chat. The rest of the session (`respond`, `hostTranscript`, `events`,
 `contextBudget`…) is in [the model layer section](#the-model-layer-locallmlab-routing-providers-sessions). Set these
 before the first turn. `ChatSetup.makeSession` sets most of them for you. The members that steer tool choice (`standingInstructions`,
 `permissionAsking`, `requestsTools`, `toolContext`, `usesDynamicTools`, `updateDynamicTools(_:)`, `pinTools(_:)`,
@@ -4318,6 +4804,12 @@ extension LocalLMLabSession {
 
     var retriesEmptyReply: Bool                        // default false; when true, an EmptyReply turn is run again up to emptyReplyRetries times
     static let emptyReplyRetries: Int                  // 2
+    static let loopRetries: Int                        // 3.1: times a reply stopped for a loop runs again quietly before its card
+    var notesChanges: Bool                             // 3.1, default false: each message starts with what the last reply
+                                                       // changed, from the turn's tool records (not shown in hostTranscript)
+    var summarizesInContext: Bool                      // 3.1, default false: a compaction's summary is asked in the chat itself,
+                                                       // so a cached reading carries over (CompactionPolicy.summarizesInContext)
+    var summaryWatch: GenerationWatch                  // 3.1, default .turn: how compaction and handoff summaries are watched
     var trimsOldResults: Bool                          // default false; when true, past half the window (or 64,000 tokens) older long results become notes, last 3 exchanges whole
     var sendsImagesToModel: Bool                       // default false; when true, image attachments go in the prompt (vision models only; others throw)
     var framesUntrustedContent: Bool                   // default false; when true, outside content reaches the model framed as data (ContentFrame)
@@ -4341,11 +4833,13 @@ extension ToolCallRecord {
     var sourceName: String? { get }         // the source's name when the call was made; nil in older chats
     var impact: ToolImpact? { get }         // a plug-in tool's own rating when the call was made
     var serverTrusted: Bool? { get }        // an MCP tool: whether its server was trusted at the time
+    var statusText: ToolStatusText? { get } // 3.1: the tool's own words for the call (ToolStatusTextProviding); nil otherwise
 }
 
 extension ModelProvider {   // provider hooks the session calls; defaults shown
     func waitUntilCallsEnd(conversation: String) async   // returns at once; override when a cancelled call takes a moment to end
     func contextWindow(for id: ModelID) async -> Int?    // nil: falls back to ContextBudget.windowHint
+    var watchesGenerations: Bool { get }                 // 3.1: false; see Watching a generation
 }
 ```
 
@@ -4385,8 +4879,11 @@ kinds of tool change (`ToolChange`) under [Tool drift](#tool-drift), and
     // stayConnected: false ⇒ sign in, list tools/resources/prompts, keep them, disconnect (state .disconnected, toolsListedAt set).
     // initialTools: whether a first listing's tools start enabled (static tools); later tools always start off.
     // interactiveSignIn: false ⇒ never opens a browser; a server that needs a sign-in fails with .authorizationRequired.
+    // 3.1 headers: custom HTTP headers on every request (an API key in x-api-key). nil keeps the saved ones; a map
+    // replaces them: a value sets one, nil keeps its saved value, a saved name left out is removed. Values go to the
+    // Keychain once the server answers; a name the protocol owns fails with .serverError before any request.
     func addServer(url: URL, displayName: String, authType: MCPAuthType = .none, patToken: String? = nil,
-                   manualClientID: String? = nil, stayConnected: Bool = true,
+                   manualClientID: String? = nil, headers: [String: String?]? = nil, stayConnected: Bool = true,
                    initialTools: MCPInitialTools = .none, interactiveSignIn: Bool = true) async -> Result<MCPServerState, MCPServerError>
     func reconnect(_ id: MCPServerID) async -> Result<MCPServerState, MCPServerError>   // the user's reconnect; may sign in interactively
     // Connects a known server for a turn, never opening a browser. Already connected: returns at once.
@@ -4509,7 +5006,10 @@ struct MCPServerSnapshot: Codable, Sendable {
     var toolApproval: ToolApproval?; var toolApprovals: [String: ToolApproval]
     var excludedTools: Set<String>; var excludedResources: Set<String>
     var acceptedTools: [MCPToolDescriptor]?; var acceptedServerName: String?; var pendingDrift: ToolDrift?
+    var acceptedResources: [MCPResourceDescriptor]?                  // 3.1: nil in an older snapshot: the saved lists
+    var acceptedResourceTemplates: [MCPResourceTemplateDescriptor]?  // 3.1    become the baseline
     var stdio: MCPStdioLaunch?       // a local server's launch (secrets stay in the Keychain)
+    var customHeaderNames: [String]  // 3.1: custom HTTP header names; the values stay in the Keychain
     var toolPrefix: String?          // nil in an older snapshot: restoring derives one
     var addedAt: Date?
     init(_ state: MCPServerState)
@@ -4553,6 +5053,11 @@ struct MCPServerState: Codable, Sendable {
     var excludedResources: Set<String>    // resources the assistant may not read, by URI
     var heldTools: Set<String>            // tools drift holds until acceptDrift: offered in no session
     var acceptedTools: [MCPToolDescriptor]?   // the baseline drift is measured against (first listing, acceptDrift, setAcceptedTools)
+    // 3.1: drift on resources
+    var acceptedResources: [MCPResourceDescriptor]?                  // the resources and templates last accepted;
+    var acceptedResourceTemplates: [MCPResourceTemplateDescriptor]?  //   nil until a listing lands
+    var heldResources: Set<String>        // URIs and URI templates drift holds: not in the read tool, not readable by address
+    var customHeaderNames: [String]       // 3.1: custom HTTP headers sent to it (addServer(headers:)); values stay in the Keychain
     var acceptedServerName: String?       // the server's name when its tools were accepted
     var serverName: String?               // the name it reports now
     var pendingDrift: ToolDrift?          // changes the drift policy didn't accept — show for review, then acceptDrift(server:)
@@ -4823,9 +5328,123 @@ struct MCPServerConfigEntry: Sendable, Equatable {
     }
     var name: String
     var kind: Kind
+    var headers: [String: String]      // 3.1: a web server's other headers, for addServer(headers:); a bearer goes in .web
     var commandLine: String? { get }   // "npx -y @playwright/mcp@1.2.3", arguments with spaces quoted; nil for .web
 }
 ```
+
+### Custom HTTP headers: `MCPCustomHeaders` (3.1)
+
+The rules for `addServer(headers:)` and `ChatController.addSource(headers:)`, for a form that checks before it sends.
+Components' `MCPHeaderFields` uses them.
+
+```swift
+enum MCPCustomHeaders {
+    static let maxCount: Int           // 16 headers per server
+    static let maxValueBytes: Int      // 4096 bytes of UTF-8 per value
+    static func refusal(for headers: [String: String], authType: MCPAuthType) -> String?   // why they can't be used, in
+                                                                                            // words for the user; nil when fine
+    static func nameRefusal(_ name: String, authType: MCPAuthType) -> String?   // why one name can't be used; nil when fine
+}
+```
+
+### A client for one server: `MCPClient`, `MCPFailover` (3.1)
+
+`MCPClient` calls one remote server from app code, with no manager, session or tool authorization in between: the app
+decides what to call and when (a search before it asks a model to write the answer). Every call has a timeout. Only
+`signIn()` starts an interactive sign-in; other calls fail with `.server(.authorizationRequired)`. `MCPFailover` calls
+the same request on several servers in turn, skips one that is rate-limited for a cool-down, and says why each was
+skipped.
+
+```swift
+struct MCPEndpoint: Sendable, Hashable {
+    var name: String                   // for logs and failover ("Exa", "Tavily")
+    var url: URL
+    var headers: [String: String]      // sent on every request; the app holds the values, the SDK doesn't store them
+    var bearerToken: String?           // Authorization: Bearer; never stored by the SDK
+    var oauthClientID: String?         // for a server that doesn't let apps register themselves
+    init(name: String, url: URL, headers: [String: String] = [:], bearerToken: String? = nil, oauthClientID: String? = nil)
+    static let exaKeyless: MCPEndpoint       // Exa's hosted server, no key (rate-limited per IP)
+    static let parallelKeyless: MCPEndpoint  // Parallel's search server, no key: web_search, web_fetch
+    static let tavilyKeyless: MCPEndpoint    // Tavily's, no key: tavily-search, tavily-extract
+}
+actor MCPClient {
+    init(endpoint: MCPEndpoint, limits: MCPResponseLimits = .default, session: URLSession? = nil,
+         handlers: MCPClientHandlers = MCPClientHandlers())
+    nonisolated let endpoint: MCPEndpoint
+    nonisolated let limits: MCPResponseLimits
+    nonisolated var serverID: MCPServerID { get }   // its URL, as descriptors carry it
+    var identity: MCPServerIdentity? { get }        // nil until the first call connects
+    func connect(timeout: Duration = .seconds(3)) async throws -> MCPServerIdentity   // once; later calls reuse it
+    func signIn(timeout: Duration = .seconds(300)) async throws -> MCPServerIdentity  // OAuth in the browser; call it from
+                                                                                      // something the user did
+    func signOut()                                  // forgets the stored token and disconnects
+    nonisolated var hasStoredSignIn: Bool { get }
+    func tools(timeout: Duration = .seconds(3)) async throws -> [MCPToolDescriptor]          // listed once, then from memory
+    func refreshTools(timeout: Duration = .seconds(3)) async throws -> [MCPToolDescriptor]
+    func callTool(_ name: String, arguments: [String: MCPValue] = [:], allowElicitation: Bool = false,
+                  timeout: Duration = .seconds(3)) async throws -> MCPToolResult   // a tool error throws .toolError
+    func resources(timeout: Duration = .seconds(5)) async throws -> [MCPResourceDescriptor]
+    func resourceTemplates(timeout: Duration = .seconds(5)) async throws -> [MCPResourceTemplateDescriptor]
+    func readResource(_ uri: String, timeout: Duration = .seconds(10)) async throws -> MCPResourceContent
+    func prompts(timeout: Duration = .seconds(5)) async throws -> [MCPPromptDescriptor]
+    func prompt(_ name: String, arguments: [String: String] = [:], timeout: Duration = .seconds(10)) async throws -> [MCPPromptMessage]
+    func complete(_ reference: MCPCompletionReference, argument: String, value: String, context: [String: String] = [:],
+                  timeout: Duration = .seconds(3)) async throws -> [String]
+    func changes(_ filter: MCPSubscriptionFilter) -> AsyncStream<MCPChangeEvent>
+    func close()
+}
+enum MCPClientError: Error, Sendable {
+    case timedOut                      // the request was cancelled
+    case cancelled                     // the calling task was cancelled
+    case rateLimited                   // HTTP 429
+    case toolError(String)             // the tool ran and reported an error
+    case server(MCPServerError)
+}
+
+actor MCPFailover {
+    struct Provider: Sendable {
+        let client: MCPClient
+        let tool: String                                   // the tool to call on this server
+        let arguments: @Sendable (String) -> [String: MCPValue]   // this server's arguments for the shared request
+        init(client: MCPClient, tool: String, arguments: @escaping @Sendable (String) -> [String: MCPValue])
+    }
+    struct Answer: Sendable {
+        let provider: String                               // MCPEndpoint.name of the server that answered
+        let result: MCPToolResult
+        let unavailable: [MCPProviderIssue]                // servers ahead of it that couldn't help, in order
+    }
+    enum Failure: Error, Sendable {
+        case allFailed([MCPProviderIssue])                 // one issue per provider, in order
+        var issues: [MCPProviderIssue] { get }
+        func alert(title: String = "Search isn’t available", now: ContinuousClock.Instant = .now) -> (title: String, message: String)
+    }
+    // isRateLimitMessage / isLimitNotice: a tool error's text, or a result not marked as an error, that means "slow down"
+    init(_ providers: [MCPFailover.Provider], timeout: Duration = .seconds(3), coolDown: Duration = .seconds(15 * 60),
+         isRateLimitMessage: @escaping @Sendable (String) -> Bool = MCPFailover.looksRateLimited,
+         isLimitNotice: @escaping @Sendable (MCPToolResult) -> Bool = MCPFailover.looksLikeLimitNotice)
+    func call(_ request: String) async throws -> MCPFailover.Answer   // throws Failure.allFailed
+    func coolingDown() -> [String]                         // names skipped now, for diagnostics
+    static let looksRateLimited: @Sendable (_ text: String) -> Bool
+    static let looksLikeLimitNotice: @Sendable (_ result: MCPToolResult) -> Bool
+}
+struct MCPProviderIssue: Sendable, Equatable {   // one server that couldn't help
+    enum Reason: Sendable, Equatable {
+        case timedOut
+        case rateLimited(until: ContinuousClock.Instant)   // skipped until then
+        case coolingDown(until: ContinuousClock.Instant)   // already being skipped; not called this time
+        case signInRequired                                // wants a sign-in, or rejected the key
+        case unreachable
+        case failed(String)                                // a short technical detail, for logs
+    }
+    let provider: String; let reason: MCPProviderIssue.Reason
+    init(provider: String, reason: MCPProviderIssue.Reason)
+    func message(now: ContinuousClock.Instant = .now) -> String   // one sentence for the user
+}
+```
+
+Each `Provider` names its own server's tool and builds that tool's arguments from the shared request string: check
+each server's tool list (`tools()`) for its parameter names.
 
 ### Protocol revisions and live updates
 
@@ -5086,7 +5705,9 @@ initializer throws: skip a tool whose schema doesn't build rather than failing t
 `MCPTool` is an `OriginTaggedTool`: its `toolOrigin` is `.mcp(server:displayName:)`, so passed to
 `makeSession(tools:)` it is still gated by that server's trust and approval, not treated as one of the app's own
 tools ([Tool authority](#tool-authority-toolcallauthorizer-toolimpact-confirmation)). Its `name` is the server's own
-tool name, without the prefix a `LocalLMLab` session adds (`MCPToolNaming`).
+tool name, without the prefix a `LocalLMLab` session adds (`MCPToolNaming`). Since 3.1, an `MCPTool` on your own
+`MCPServerManager` (one `lab.mcp` doesn't manage) works in a `makeSession` session: the session leaves that server's
+connection to the tool's own manager.
 
 ```swift
 struct MCPTool: Tool, OriginTaggedTool {
@@ -5099,6 +5720,7 @@ struct MCPTool: Tool, OriginTaggedTool {
     // serverDisplayName: the server's name as the user knows it, for records and confirmations. Default: the server's host.
     init(descriptor: MCPToolDescriptor, manager: MCPServerManager, serverDisplayName: String? = nil) throws
     func call(arguments: GeneratedContent) async throws -> String   // manager.callTool, rendered with renderedForModel(maxCharacters: maxModelResultCharacters); a failure returns "Error: …"
+    static func convertToMCPArguments(_ content: GeneratedContent) -> [String: MCPValue]   // 3.1: the arguments as call sends them
 }
 
 enum MCPToolAdapterError: Error, CustomStringConvertible {
@@ -5494,6 +6116,21 @@ struct MCPPromptsView: View {
     init(manager: MCPServerManagerObservable, onUse: @escaping (MCPPromptDescriptor, [MCPPromptMessage]) -> Void)
 }
 
+// 3.1: custom HTTP headers for a server at a web address. Values go in secure fields; a saved value is never shown.
+struct MCPHeaderFields: View {
+    init(drafts: Binding<[MCPHeaderDraft]>, authType: MCPAuthType = .none)
+}
+struct MCPHeaderDraft: Identifiable, Equatable, Sendable {   // one header being edited
+    let id: UUID
+    var name: String; var value: String
+    var saved: Bool                    // the server has a value in the Keychain; an empty value keeps it
+    init(name: String = "", value: String = "", saved: Bool = false)
+    static func saved(_ names: [String]) -> [MCPHeaderDraft]   // rows for MCPServerState.customHeaderNames
+    static func change(_ drafts: [MCPHeaderDraft]) -> [String: String?]   // for addServer(headers:)
+    static func values(_ drafts: [MCPHeaderDraft]) -> [String: String]    // new values only, for addSource(headers:)
+    static func problem(_ drafts: [MCPHeaderDraft], authType: MCPAuthType) -> String?   // the first MCPCustomHeaders rule broken
+}
+
 // Server elicitation (a form a server asks the user to fill), the single-process SwiftUI MCPElicitationHandler.
 // Hand it to MCPClientHandlers(elicitation:); with no handler, Core never advertises elicitation.
 @MainActor
@@ -5554,6 +6191,7 @@ struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, CustomCa
     init(controller: ChatController, developer: Bool = false,   // developer: the chip's developer details
          toolDetail: ChatToolDetail = .plain,
          addWorkspace: @escaping (ChatCard, _ path: String, Workspace.Access) -> Void,   // folder picker at path, save, then controller.complete(card, notice:)
+         openConversation: ((UUID) -> Void)? = nil,                                // 3.1: a continued chat's header links to the earlier chat
          @ViewBuilder empty: @escaping () -> Empty,                                // no messages yet (ChatStarterView)
          @ViewBuilder replyExtras: @escaping (ChatReplyContext) -> ReplyExtras,    // the app's controls after Copy, Retry, Edit and the chip
          @ViewBuilder widget: @escaping (ToolCallRecord) -> Widget,                // inline view for a finished call that has one (MCPAppWidgetSlot)
@@ -5569,6 +6207,10 @@ struct ChatReplyContext {   // what the reply-extras slot gets for one turn
     let text: String        // the reply as Copy copies it: assistant text, no reasoning or tool calls
     let info: TurnInfo?     // why the turn got its tools, when recorded
     static func replyText(turn: Int, in entries: [HostTranscript.Entry]) -> String
+}
+struct ChatContinuationHeader: View {   // 3.1: the top of a chat that continues another (ChatContinuation): which chat,
+                                        // and the summary the new model starts from, which opens to show
+    init(continuation: ChatContinuation, open: ((UUID) -> Void)? = nil)   // open: links to the earlier chat
 }
 struct ChatStarterView: View {   // an empty chat: icon, heading, what the app can do, messages to try
     init(systemImage: String? = "bubble.left.and.text.bubble.right", title: String = "What can I help with?",
@@ -5674,6 +6316,7 @@ struct AddToolSourceCardView: View {  // .addSource: URL, name, sign-in type; a 
 }
 struct NewToolSource: Sendable {      // what the user entered; token set only for .pat
     var url: URL; var name: String; var authType: MCPAuthType; var token: String?; var trusted: Bool
+    var headers: [String: String]     // 3.1: custom HTTP headers, for ChatController.addSource(headers:)
 }
 struct AddWorkspaceCardView: View {   // .addWorkspace: "Use ~/Code/project as a workspace?" with its access level
     init(path: String, add: @escaping (Workspace.Access) -> Void, dismiss: @escaping () -> Void,
@@ -5686,7 +6329,8 @@ struct ServerSuggestionView: View {   // .suggestServer: "GitHub could help with
     init(name: String, checking: Bool, check: @escaping () -> Void, dismiss: @escaping () -> Void)
 }
 struct EmptyReplyCardView: View {     // .emptyReply: its note; retry nil hides Retry
-    init(_ text: String, retry: (() -> Void)?, dismiss: @escaping () -> Void)
+    // 3.1 kept: what a stopped reply had written (EmptyReply.kept), shown folded as plain text; keptCharacters: its length
+    init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void)
 }
 struct ChatNoticeView: View {         // .notice: something done ("Brevo added: 12 tools")
     init(_ text: String, dismiss: @escaping () -> Void)
@@ -5783,6 +6427,11 @@ struct ModelPickerView: View {
 struct ClaudeAuthField: View {
     init(apiKey: Binding<String>, onCommit: @escaping () -> Void = {})
     // A ready-made secure field for the Claude API key that ClaudeModelProvider(auth: .apiKey(_:)) needs.
+}
+struct LiveSpeedView: View {   // 3.1: one model call's speed (LiveCallSpeed); its layout never changes shape as the call runs
+    init(speed: LiveCallSpeed?, modelName: String? = nil, debugBuild: Bool = false)   // redraw from a TimelineView;
+                                                                                       // debugBuild: MLXSpeedMeter.isDebugBuild
+    static let minimumSize: CGSize     // 300 × 270: the smallest size that shows every row
 }
 
 // Model onboarding, updates and cleanup — Components/README.md has the adapter for MLXModelProvider.

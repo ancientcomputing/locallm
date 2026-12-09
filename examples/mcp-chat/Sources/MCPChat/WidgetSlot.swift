@@ -135,7 +135,7 @@ struct WidgetSlot: View {
             }
         }
 
-        // A changed widget is a new instance, so the authorizer asks it again.
+        // A changed widget is a new instance, so the authorizer asks it again (security review 2026-10-28, C26).
         let instance = MCPAppWidgetSlot.instanceID(record: record.id, widget: resource.sha256, bound: chat.widgetCache.sha256(forRecord: record.id))
         chat.manager.audit.record(.widgetShown(instance: instance, server: server, sha256: resource.sha256,
                                                changedSinceApproved: instance != record.id))

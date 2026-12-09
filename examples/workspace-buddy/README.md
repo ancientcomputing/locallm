@@ -75,7 +75,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ```
 
 Skip it if `xcode-select -p` already points at Xcode 27 (adjust the path if yours lives elsewhere). Leaves your system default alone; lasts only for the current terminal (re-run it in each new one,
-or add it to your `~/.zshrc`). `Package.swift` builds against SDK `1.0.0-RC.1` with no further
+or add it to your `~/.zshrc`). `Package.swift` builds against SDK `3.1.0-RC` with no further
 setup — `export LOCALLM_SDK_VERSION=<version>` to pin a different published release.
 (`WorkspaceAccess`/`WorkspaceTools`, this app's whole point, first shipped in SDK `0.8.0`, but on
 macOS 27 you use `1.0.0-beta.4+`.)

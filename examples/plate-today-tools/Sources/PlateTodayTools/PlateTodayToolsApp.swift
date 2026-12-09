@@ -30,7 +30,7 @@ import SwiftUI
 //
 // One real behavioral difference this trades away, not just less code: plate-today's
 // hand-written tools each call CalendarAccess.requestAccess()/RemindersAccess.requestAccess()/
-// Connectors.requestAccess(...) LAZILY, the first time the model actually invokes that tool.
+// SystemPermissions.requestAccess(...) LAZILY, the first time the model actually invokes that tool.
 // Core's ready-made Tools don't — GetUpcomingEventsTool.call() goes straight to
 // CalendarAccess.upcomingEvents(days:), no access check first, on the reasoning that Path A
 // tools are meant to be composed into apps that already have their own permission-request flow
@@ -70,7 +70,7 @@ final class PlateTodayToolsModel: ObservableObject {
 
     // DIFF FROM plate-today: request access up front, before any Tool exists — see this file's
     // top-of-file comment for why Path A's ready-made Tools need this instead of requesting
-    // lazily inside call(). Connectors.requestAccess(_:) is the same unified facade
+    // lazily inside call(). SystemPermissions.requestAccess(_:) is the same unified facade
     // docs/sdk-guide.md ("Connectors")'s first example uses; CalendarAccess/RemindersAccess also
     // expose their own .requestAccess() directly, used interchangeably here just to show both
     // spellings work.
@@ -80,11 +80,11 @@ final class PlateTodayToolsModel: ObservableObject {
         let remindersAccess = await RemindersAccess.requestAccess()
         guard remindersAccess.granted else { return remindersAccess.error ?? "Reminders access not granted." }
         #if PLATETODAYTOOLS_INCLUDE_LOCATION_WEATHER
-        let locationAccess = await Connectors.requestAccess(.location)
+        let locationAccess = await SystemPermissions.requestAccess(.location)
         guard locationAccess.granted else { return locationAccess.error ?? "Location access not granted." }
         #endif
         #if PLATETODAYTOOLS_INCLUDE_CONTACTS
-        let contactsAccess = await Connectors.requestAccess(.contacts)
+        let contactsAccess = await SystemPermissions.requestAccess(.contacts)
         guard contactsAccess.granted else { return contactsAccess.error ?? "Contacts access not granted." }
         #endif
         return nil

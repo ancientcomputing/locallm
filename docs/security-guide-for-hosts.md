@@ -54,7 +54,7 @@ code it doesn't control, which can change later.
   tell the user's words from the page's. This is called *prompt injection*.
 - *A tool, or the server behind it, can't be fully trusted.* A server that was fine yesterday quietly changes what
   one of its tools does, for example by rewriting the tool's description so that it now carries hidden
-  instructions for the model. This is called *drift*: a server changing its tools after the user accepted them. When it is done on purpose it
+  instructions for the model. This is called *drift*: a server changing its tools (or, since 3.1, its resources) after the user accepted them. When it is done on purpose it
   is a *rug pull*.
 - *The model simply makes a mistake*, and deletes the wrong file, or sends something private to the wrong place.
 
@@ -210,7 +210,7 @@ These eight scenarios are used throughout this guide and in [the assurance docum
 |---|---|---|---|
 | 1 | **Hostile content.** A page, file or image tells the model what to do. | Content is framed as data; a tool call written out in the content always asks; hidden text is dropped; links from content are confirmed. | §5 |
 | 2 | **Hostile tool result.** An MCP server's result does the same. | The same framing and echoed-call rule; results are capped; a server's request to ask the user for a password or key (an *elicitation*) is declined. | §5, §7 |
-| 3 | **Rug pull.** A server changes its tools after the user approved them. | Drift: changes are classified against the last list the user accepted, and the policy holds, asks or blocks. | §4 |
+| 3 | **Rug pull.** A server changes its tools or resources after the user approved them. | Drift: changes are classified against the last list the user accepted, and the policy holds, asks or blocks. | §4 |
 | 4 | **An over-trusted or malicious server.** | A server is untrusted until the user says otherwise; the user decides how far to trust it and which of its tools ask first; labels a server turns safer don't take effect until accepted. | §3, §4 |
 | 5 | **Data out.** A tool carries what the model read to somewhere else. | A call that carries read text is noted or asks (`asksBeforeSendingReadContent`); the Web plug-in (a built-in tool bundle that reads web pages) refuses unsourced addresses that carry data. | §5 |
 | 6 | **A destructive turn.** A steered model deletes or overwrites. | Each tool is rated by how much it can change (its *impact*); the gate asks before anything that changes something; Trash on delete, a kept old version on overwrite. | §3, §8 |
@@ -336,16 +336,27 @@ what each kind means:
 
 | Kind of change | `.standard` does |
 |---|---|
-| A tool's or parameter's **description or title** changed (text the model reads) | **Ask**: the next turn that needs the server stops for the user's review |
+| A tool's or parameter's **description or title** changed, or other text the model reads in a tool's input schema (3.1) | **Ask**: the next turn that needs the server stops for the user's review |
 | A tool's **impact got worse** (read-only became writing) | **Ask** |
 | A **new tool**, a **tool that shadows** another server's, or an **option list that widened** (a parameter that now accepts more values) | **Hold** the tool until accepted; the rest of the server keeps working. A new tool or option can be a new power, and a tool with another server's name confuses the model. |
 | The tool's **label got safer** (writing became read-only) | Take it, but keep rating its calls by the **accepted** form until the user accepts, so a server can't lower its own rating to avoid questions |
 | A different **server name** than when accepted | **Block** the server (disconnected until reviewed), because a different server may be posing as the one the user accepted |
 | Changes that only break calls (a removed tool, a new required parameter, a type change) | Take and log |
+| A **new resource or resource template** (3.1) | **Hold** it until accepted: it isn't listed to the model and can't be read by address. A template lets the model read every address it matches. |
+| The **text shown for a resource** changed: its title, name or description (3.1) | **Ask**, as for a tool's description |
+| A **resource removed** (3.1) | Take and log |
 
 What the user sees: **Hold** means the tool disappears from the AI's list until the user accepts the change.
 **Ask** means a review card appears the next time the server is needed. **Block** means the whole server is
 disconnected until the user reviews it.
+
+**Resources (3.1).** An MCP server offers resources as well as tools, and the model reads their titles and
+descriptions in the read tool, so they are a place to hide instructions too. Since 3.1 the SDK keeps the last
+**accepted** resource list alongside the tool list and compares against it in the same way. MCP Apps views (`ui://`)
+are left out, because the model never reads them. Holding a resource never touches the user's own choices of which
+resources to use. The accepted list is part of `snapshot()`, so a change made while the app was closed is found on
+the next connect and a change waiting for review is still waiting after a relaunch. The first time a 3.0 snapshot
+is restored, its saved resource list is taken as the accepted one.
 
 ### How do I choose how strict to be?
 
@@ -364,6 +375,11 @@ Set one policy for the app, or override it per server and per tool:
 lab.mcp.driftPolicy = .standard
 lab.mcp.driftPolicy.serverOverrides[paymentsServer] = DriftPolicy.strict.actions   // paymentsServer: the ID of a server you added
 ```
+
+`ToolChange.Kind` gained cases in 3.1 (`.schemaTextChanged`, `.resourceAdded`, `.resourceRemoved`,
+`.resourceTextChanged`) and may gain more, so give a `switch` over it an `@unknown default`. A resource change has
+`tool == nil` and names the resource in `resource`. `.strict` asks about every resource change except a removal;
+`.permissive` takes text changes but still holds a new resource.
 
 ### How does the user review a change?
 

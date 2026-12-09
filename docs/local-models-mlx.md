@@ -8,7 +8,9 @@ Running open-weight models on the Mac through `LocalLMLabSDKInference`: loading,
 > a 24 GB MacBook Air and a 64 GB Mac Studio, with tool-calling results. Whatever the list says, check your own
 > model with `capabilityProbe` (below).
 
-The prompt cache, which is on by default for these models in 3.0, is described in [the SDK guide](sdk-guide.md#the-prompt-cache-30).
+The prompt cache, which is on by default for these models since 3.0, is described in [the SDK guide](sdk-guide.md#the-prompt-cache-30).
+3.1 adds Gemma 4 (with its sliding-window layers), Qwen4 35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5 to the families
+it is verified on.
 
 ## `MLXModelProvider` — run open-weight models locally (`LocalLMLabSDKInference`)
 
@@ -71,6 +73,11 @@ it. The exception is a `<think>` block that opens directly on the call and never
 Qwen3 sometimes writes: that call runs. Since 2.1 the runtime also handles Gemma 4's array and object
 arguments and gpt-oss (Harmony) and Muse Glimmer tool calls; the
 [CHANGELOG](../CHANGELOG.md) has the details.
+
+Since 3.1, the runtime keeps the opening of a call in the shape the chat template asks for (`<tool_call>`, a new
+line, `<function=`) for models that use that format. Qwen4 35B-A3B sometimes skipped the new line and `<function=`
+late in a long chat, and the reply was rejected; now the model can only continue the opening as the template says,
+while the tool name and arguments stay its own. LFM3's tool calls and `<think>` blocks are read as well.
 
 **Where the weights land** — a standard Hugging Face cache
 (`models--<org>--<name>/snapshots/<sha>/`, deduped `blobs/` underneath):

@@ -596,6 +596,8 @@ let saved = manager.snapshot()                                       // store it
 Drift is measured against the last tool list the user **accepted**, never the last one the SDK saw, so a change nobody accepted
 is reported again on every connect. A rewritten description asks the user, a new tool stays off until accepted, a server that
 reports a new name is blocked, and a tool relabeled as safer keeps its old rating until accepted (`DriftPolicy.standard`).
+Since 3.1 the server's resources are compared the same way: a new resource or template is held until accepted and
+rewritten resource text asks.
 Restore the snapshot on launch so a pending change is never accepted by accident. Components' `ToolChangesCardView` and
 `MCPServerPickerView` draw the review for you. Every decision goes to the audit stream (`lab.audit.events()`), which is the record
 of who allowed what; `MCPDiagnostics` is the log for finding bugs, and its `MCP.drift` lines say when the SDK held something. The full

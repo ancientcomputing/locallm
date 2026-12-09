@@ -8,7 +8,8 @@ import SwiftUI
 // Lab-specific sync concern, not something every consumer has), no window-chrome assumptions.
 // Consumers wanting persistence across launches save `manager.core.snapshot()` and call
 // `manager.core.restore(from:)` with it at launch: that keeps cached tools, trust, approvals,
-// exclusions and pending drift.
+// exclusions and pending drift, so a relaunch neither drops the user's settings nor accepts a
+// pending change unreviewed.
 @available(macOS 26.0, *)
 public struct MCPServerPickerView: View {
     @ObservedObject private var manager: MCPServerManagerObservable
@@ -18,6 +19,12 @@ public struct MCPServerPickerView: View {
     @State private var newServerAuthType: MCPAuthType = .none
     @State private var newServerPATToken = ""
     @State private var newServerManualClientID = ""
+    /// Custom HTTP headers for the server being added (an API key in `x-api-key`); values go to the Keychain.
+    @State private var newServerHeaders: [MCPHeaderDraft] = []
+    /// A server whose headers are being edited, and the rows being edited.
+    @State private var editingHeaders: MCPServerID?
+    @State private var headerDrafts: [MCPHeaderDraft] = []
+    @State private var headerError: String?
     @State private var addError: String?
     @State private var adding = false
     @State private var busyServerIDs: Set<MCPServerID> = []
@@ -150,10 +157,15 @@ public struct MCPServerPickerView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Text("Headers").font(.system(size: 12)).bold().foregroundStyle(.secondary)
+            MCPHeaderFields(drafts: $newServerHeaders, authType: newServerAuthType)
+
             Button(adding ? "Adding…" : "Add") {
                 Task { await addServer() }
             }
             .disabled(adding || newServerURL.trimmingCharacters(in: .whitespaces).isEmpty
+                || newServerHeaders.contains { !$0.name.isEmpty && $0.value.isEmpty }
+                || MCPHeaderDraft.problem(newServerHeaders, authType: newServerAuthType) != nil
                 || (newServerAuthType == .pat && newServerPATToken.trimmingCharacters(in: .whitespaces).isEmpty)
                 || (newServerAuthType == .oauthManual && newServerManualClientID.trimmingCharacters(in: .whitespaces).isEmpty))
 
@@ -168,7 +180,8 @@ public struct MCPServerPickerView: View {
                     .foregroundStyle(.red)
             }
         }
-        // A server's JSON setup pasted into either field fills the form.
+        // A server's JSON setup as READMEs publish it (Claude Desktop's or VS Code's format), pasted into either field,
+        // fills the form.
         .onChange(of: newServerURL) { _, text in if MCPServerConfigPaste.looksLikeConfiguration(text) { applyPaste(text) } }
         .onChange(of: newServerCommand) { _, text in if MCPServerConfigPaste.looksLikeConfiguration(text) { applyPaste(text) } }
     }
@@ -181,6 +194,7 @@ public struct MCPServerPickerView: View {
         newServerURL = ""
         newServerCommand = ""
         pastedEnvironment = [:]
+        newServerHeaders = []
         let entries: [MCPServerConfigEntry]
         do { entries = try MCPServerConfigPaste.parse(text) } catch {
             addError = error.localizedDescription
@@ -200,6 +214,7 @@ public struct MCPServerPickerView: View {
                 newServerAuthType = .pat
                 newServerPATToken = token
             }
+            newServerHeaders = entry.headers.keys.sorted().map { MCPHeaderDraft(name: $0, value: entry.headers[$0] ?? "") }
         case .local(let command, let arguments, let environment):
             guard allowsLocalPrograms else {
                 let what = "\u{201C}\(entry.name.isEmpty ? command : entry.name)\u{201D} is a program to run on this Mac (\(entry.commandLine ?? command))."
@@ -272,6 +287,7 @@ public struct MCPServerPickerView: View {
                 Text(server.url.absoluteString)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
+                headerSection(server)
             }
             if let check = checks[server.id] {
                 Text(check.text)
@@ -703,7 +719,8 @@ public struct MCPServerPickerView: View {
             displayName: name,
             authType: newServerAuthType,
             patToken: newServerAuthType == .pat ? newServerPATToken : nil,
-            manualClientID: newServerAuthType == .oauthManual ? newServerManualClientID : nil
+            manualClientID: newServerAuthType == .oauthManual ? newServerManualClientID : nil,
+            headers: newServerHeaders.isEmpty ? nil : MCPHeaderDraft.change(newServerHeaders)
         )
         switch result {
         case .failure(let error):
@@ -714,6 +731,67 @@ public struct MCPServerPickerView: View {
             newServerPATToken = ""
             newServerManualClientID = ""
             newServerAuthType = .none
+            newServerHeaders = []
+        }
+    }
+
+    /// Saves the edited headers: the server connects with them (a check, as Check connection does), and they're kept
+    /// only if it answers. A saved value left empty is kept; a row removed is removed.
+    private func saveHeaders(_ server: MCPServerState) async {
+        busyServerIDs.insert(server.id)
+        defer { busyServerIDs.remove(server.id) }
+        headerError = nil
+        let result = await manager.core.addServer(url: server.url, displayName: server.displayName, authType: server.authType,
+                                                  manualClientID: server.manualClientID, headers: MCPHeaderDraft.change(headerDrafts),
+                                                  stayConnected: toolsMode == .static && server.connectionStatus == .connected)
+        switch result {
+        case .success(let updated):
+            editingHeaders = nil
+            headerDrafts = []
+            checks[server.id] = (ConnectionWording.connected(updated), false)
+        case .failure(let error):
+            headerError = "Not saved: \(error.localizedDescription)"
+        }
+    }
+
+    /// A web server's custom headers: their names (never values), and editing them.
+    @ViewBuilder private func headerSection(_ server: MCPServerState) -> some View {
+        let busy = busyServerIDs.contains(server.id)
+        if editingHeaders == server.id {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Headers").font(.system(size: 12)).bold().foregroundStyle(.secondary)
+                MCPHeaderFields(drafts: $headerDrafts, authType: server.authType)
+                HStack {
+                    Button(busy ? "Checking…" : "Save Headers") { Task { await saveHeaders(server) } }
+                        .disabled(busy || headerDrafts.contains { !$0.saved && !$0.name.isEmpty && $0.value.isEmpty }
+                                  || MCPHeaderDraft.problem(headerDrafts, authType: server.authType) != nil)
+                    Button("Cancel") {
+                        editingHeaders = nil
+                        headerDrafts = []
+                        headerError = nil
+                    }
+                }
+                if let headerError { Text(headerError).font(.system(size: 12)).foregroundStyle(.red) }
+                Text("Saving connects to the server with these headers; they're kept only if it answers.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+        } else {
+            HStack(spacing: 6) {
+                Text(server.customHeaderNames.isEmpty ? "No custom headers"
+                     : "Headers: " + server.customHeaderNames.map { "\($0): ••••" }.joined(separator: ", "))
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Button(server.customHeaderNames.isEmpty ? "Add Headers…" : "Edit Headers…") {
+                    headerDrafts = MCPHeaderDraft.saved(server.customHeaderNames)
+                    if headerDrafts.isEmpty { headerDrafts = [MCPHeaderDraft()] }
+                    headerError = nil
+                    editingHeaders = server.id
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 12))
+                .disabled(busy)
+            }
         }
     }
 
@@ -742,8 +820,9 @@ public struct MCPServerPickerView: View {
     }
 }
 
-/// The server's tool-name prefix: what the model sees before each of its tools'
-/// names (`github_list_issues`). Applied on Return; a prefix another server has is refused.
+/// The server's tool-name prefix: what the model sees before each of its tools' names
+/// (`github_list_issues`). Every MCP tool has one, so two servers' tools can't share a name.
+/// Applied on Return; a prefix another server has is refused.
 private struct ToolPrefixField: View {
     let server: MCPServerState
     let manager: MCPServerManager
@@ -832,13 +911,32 @@ enum ServerSummary {
 /// one kept at its accepted rating (`acceptPendingReview`, a label that got safer) still works and asks as before.
 enum DriftWording {
     static func summary(_ drift: ToolDrift) -> String {
+        let what = subject(drift)
         if drift.blocksServer {
-            return "This server's tools changed. The server stays disconnected until you accept the change."
+            return "\(what) changed. The server stays disconnected until you accept the change."
         }
         if drift.changes.contains(where: \.isHeld) {
-            return "This server's tools changed. Changed tools aren't used until you accept the change."
+            return "\(what) changed. Changed \(heldNoun(drift)) aren't used until you accept the change."
         }
-        return "This server's tools changed. They still work, and you're asked before them as you were, until you accept the change."
+        return "\(what) changed. They still work, and you're asked before them as you were, until you accept the change."
+    }
+
+    /// What changed: the tools, what the server shares, or both.
+    private static func subject(_ drift: ToolDrift) -> String {
+        let resources = drift.changes.contains { $0.resource != nil }
+        let tools = drift.changes.contains { $0.resource == nil }
+        switch (tools, resources) {
+        case (false, true): return "What this server shares"
+        case (true, true): return "This server's tools and what it shares"
+        default: return "This server's tools"
+        }
+    }
+
+    private static func heldNoun(_ drift: ToolDrift) -> String {
+        let held = drift.changes.filter(\.isHeld)
+        if held.allSatisfy({ $0.resource != nil }) { return "items it shares" }
+        if held.allSatisfy({ $0.resource == nil }) { return "tools" }
+        return "tools and shared items"
     }
 
     /// A change's line; when the card mixes held tools with ones still in use, those in use say so.

@@ -14,6 +14,7 @@ internals. Apache 2.0 licensed, same as the rest of this repo.
 | `MCPOAuthWaitingView.swift` | A waiting/spinner view shown while an OAuth sign-in is in flight in the system browser. |
 | `MCPElicitationPresenter.swift`, `ToolConfirmationPresenter.swift` | The single-process SwiftUI implementations of Core's `MCPElicitationHandler` (a server asking the user for input) and `ToolConfirmationChannel` (the user approving a tool call). Install once, render with `.mcpElicitationSheet(_:)` / the confirmation sheet, hand to Core. In 3.0 the confirmation sheet's note follows the call's impact, and a call that must be checked offers no "Always Allow". |
 | `MCPResourcesPromptsView.swift` | Read-only browsing of a session's enabled resources/resource templates/prompts, with an "Attach"/"Use" action per item that calls Core's `readResource`/`getPrompt` and hands the raw result to a host-supplied callback — no opinion on what "attach" means, same no-persistence-of-its-own precedent as the server picker. Exports `MCPResourcesView` and `MCPPromptsView`. |
+| `MCPHeaderFields.swift` (3.1) | **`MCPHeaderFields`** — rows for a server's custom HTTP headers, edited as `MCPHeaderDraft`s. A header already saved shows its name, never its value, and left blank keeps that value. `MCPHeaderDraft.change(_:)` gives what `MCPServerManager.addServer(headers:)` takes, `values(_:)` what `ChatController.addSource(headers:)` takes, and `problem(_:authType:)` the first rule the rows break, in words. |
 
 ### Model-layer views
 
@@ -42,14 +43,15 @@ controls under a reply, the app's own cards, and the inline widget for an MCP Ap
 
 | File | What it provides |
 |---|---|
-| `ChatTranscriptView.swift` | **`ChatTranscriptView`** — the transcript: replies, reasoning, tool calls with their source and impact, the inline cards a turn can end with, files the tools wrote, the "why these tools" chip, Copy / Retry / Edit, and links from content confirmed before they open. `ChatToolDetail` (`.plain`: tool calls as everyday steps; `.detailed`: names, arguments, ratings), `ChatStarterView`, `ChatReplyContext`. The widget slot takes `LocalLMLabSDKMCPAppsHost`'s `MCPAppWidgetSlot`, which Components doesn't link. |
+| `ChatTranscriptView.swift` | **`ChatTranscriptView`** — the transcript: replies, reasoning, tool calls with their source and impact, the inline cards a turn can end with, files the tools wrote, the "why these tools" chip, Copy / Retry / Edit, and links from content confirmed before they open. `ChatToolDetail` (`.plain`: tool calls as everyday steps; `.detailed`: names, arguments, ratings), `ChatStarterView`, `ChatReplyContext`. The widget slot takes `LocalLMLabSDKMCPAppsHost`'s `MCPAppWidgetSlot`, which Components doesn't link. In 3.1, **`ChatContinuationHeader`** heads a chat that continues another in a different model (`ChatContinuation`): which chat it came from, and the summary the new model starts from, which opens to show. |
 | `ChatComposer.swift` | **`ChatComposer`** — the message box: text, attachments (picked, dropped, pasted, imported from an iPhone), editing the last message, Send and Stop; a long paste becomes an attachment (`ChatPastedAttachments`). Slots for a banner above and a row under the box (`ChatModelLabel`, status lights). |
-| `ChatCards.swift` | The inline cards for a turn that can't start until the user acts, each taking what it shows and what its buttons do: `ClarifyCardView` ("Which one?"), `SignInCardView`, `PermissionCardView`, `ToolChangesCardView` (a server's tools changed), `AddToolSourceCardView`, `AddWorkspaceCardView`, `PastedKeyCardView`, `EmptyReplyCardView`, plus `ChatNoticeView`, `ChatWarningView` and the `ChatCardFrame` they sit in. Their text is fixed; nothing the model wrote appears in them. |
+| `ChatCards.swift` | The inline cards for a turn that can't start until the user acts, each taking what it shows and what its buttons do: `ClarifyCardView` ("Which one?"), `SignInCardView`, `PermissionCardView`, `ToolChangesCardView` (a server's tools changed), `AddToolSourceCardView`, `AddWorkspaceCardView`, `PastedKeyCardView`, `EmptyReplyCardView`, plus `ChatNoticeView`, `ChatWarningView` and the `ChatCardFrame` they sit in. Their text is fixed; nothing the model wrote appears in them. In 3.1, `EmptyReplyCardView` takes `kept:` and `keptCharacters:`: what a reply that was stopped had written, shown folded as plain text. |
 | `ChatSidebar.swift` | **`ChatSidebar`** — the chat list: search, rename, delete, and a footer slot; `ChatEmptyStateView`. |
 | `ChatPromptPicker.swift`, `ChatSharedContentPicker.swift` | MCP prompts from a `/` menu or "Use a Prompt…" (arguments in a small form, the source's suggestions offered, the result put in the box to read and edit; the model never picks prompts), and "Attach Shared Content…" in the paperclip menu (content the user's servers share, searchable; what is attached is what the model sees). |
 | `ToolChoiceChip.swift` | **`ToolChoiceChip`** — "why these tools" under each reply: which sources were picked, how sure the matcher was, how long it took; tapped, the whole record (`TurnInfo`). |
 | `WorkspaceSettingsRow.swift` | `WorkspaceAccessPicker` (read-only / ask before changes / read and write, worded as the user reads them), `WorkspaceSettingsRow` and `WorkspaceSettingsActions` for a Settings screen. |
 | `Markdown.swift` | **`MarkdownView`** — a chat reply's Markdown, block by block: headings, lists, quotes, fenced code with Copy (`MarkdownCodeBlock`), pipe tables (`MarkdownTableBlock`); inline syntax through `AttributedString`. `MarkdownParser`, `MarkdownBlock`, `MarkdownStyle`. Streaming text re-parses on each update. |
+| `LiveSpeedView.swift` (3.1) | **`LiveSpeedView`** — a small speed readout for one model call, drawn from a `LiveCallSpeed` snapshot: output rate overall and now, time to the first token, the prompt read, thinking against answer, and the speed helper's kept guesses. Its layout never changes shape as a call runs, so a window sized to it (`LiveSpeedView.minimumSize`) keeps its size; redraw it from a `TimelineView` a few times a second. |
 
 The shape of a chat window, from a reference chat app built on these (the app supplies the controller, its
 status row and its own settings). `ChatTranscriptView` always takes the four slots below; the empty ones are `EmptyView()`:
@@ -183,7 +185,7 @@ MCP views in a full app, and [`examples/model-switch/`](../examples/model-switch
 ## Building
 
 This is a library, not an app — there's nothing to sign or package, just `swift build`/`swift
-test`. `Package.swift` builds against the SDK release named by its `defaultSDKVersion` (3.0.0-GA for
+test`. `Package.swift` builds against the SDK release named by its `defaultSDKVersion` (3.1.0-RC for
 this release), same as the example apps:
 
 ```bash

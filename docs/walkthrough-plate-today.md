@@ -85,10 +85,10 @@ The permission prompt is triggered by exactly one line — inside your hand-writ
 don't write it, but it fires at the same moment — the first time the model invokes the tool):
 
 ```swift
-let access = await Connectors.requestAccess(.calendar)
+let access = await SystemPermissions.requestAccess(.calendar)
 ```
 
-Core's `Connectors.requestAccess` (see [Connectors](sdk-guide.md#connectors-calendar-reminders-contacts-location)) handles the no-Info.plist-key and
+Core's `SystemPermissions.requestAccess` (see [Connectors](sdk-guide.md#connectors-calendar-reminders-contacts-location)) handles the no-Info.plist-key and
 previously-denied cases with clearer errors than calling EventKit directly yourself. The system
 prompt macOS shows here is only possible because of the entitlement + Info.plist usage string from
 [Info.plist strings](sdk-guide.md#infoplist-usage-description-strings-if-using-calendarreminders) and [Entitlements](sdk-guide.md#entitlements-if-using-calendarreminders) setup; without those, this call fails silently rather than prompting (see [Setup for Calendar and Reminders](sdk-guide.md#setup-for-calendar-and-reminders)'s

@@ -26,7 +26,7 @@ but "what can it do when it is wrong?"
 | Layer | In plain words | Where it is explained |
 |---|---|---|
 | **The authorizer** (the gate) | Every action the model asks for passes the authorizer, a checkpoint that decides whether it may run. If no one has set the rules, it *fails closed*: it refuses anything that could change data or send it out. | [The tool authorizer](tool-authorizer.md), [guide §3](security-guide-for-hosts.md#3-the-gate) |
-| **Trust in servers** | Outside tool providers (*MCP servers*) are untrusted until the user says otherwise, and if one changes its tools, the change is held for the user's review. | [Guide §4](security-guide-for-hosts.md#4-servers-trust-approval-and-drift) |
+| **Trust in servers** | Outside tool providers (*MCP servers*) are untrusted until the user says otherwise, and if one changes its tools or resources, the change is held for the user's review. | [Guide §4](security-guide-for-hosts.md#4-servers-trust-approval-and-drift) |
 | **Content is content** | What the model reads is kept apart from what the user said, so a page can't pass itself off as the user. | [Guide §5](security-guide-for-hosts.md#5-content-is-content) |
 | **The sandbox** | Any program a tool launches runs in a *sandbox*: a restricted space with a short list of what it may touch. | [Guide §6](security-guide-for-hosts.md#6-programs-on-the-mac) |
 | **Limits and the record** | Everything that can grow is capped, what the SDK saves is scrubbed of secrets and cleaned up, and an *audit trail* records what was asked, who decided and how it ended. | [Guide §7–§9](security-guide-for-hosts.md#7-limits) |

@@ -61,7 +61,7 @@ advanced model-layer features (Private Cloud Compute, open-weight/MLX, Claude, o
 need it — but it isn't universal: [`os-matrix/`](os-matrix/) is built and tested to run unchanged
 on **macOS 26** too (see its README).
 
-The examples on this `3.0.0-GA` branch build against SDK **`3.0.0-GA`**; the ones on `main`
+The examples on this `3.1.0-RC` branch build against SDK **`3.1.0-RC`**; the ones on `main`
 build against the latest stable release. No environment variable is needed for either.
 
 ### What each example needs
@@ -158,7 +158,7 @@ resolution doesn't inherit shell environment variables.
 
 ```bash
 cd examples/repo-qa
-LOCALLM_SDK_VERSION=2.2.0-GA \
+LOCALLM_SDK_VERSION=3.0.0-GA \
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   swift run RepoQA facebook/react
 ```
@@ -166,18 +166,22 @@ LOCALLM_SDK_VERSION=2.2.0-GA \
 ### Building against a different SDK version
 
 Every SDK example's top-level `Package.swift` (and `Components/Package.swift`) has a
-`defaultSDKVersion` line and a small `knownSDKReleases` table — the current release plus the
-previous one. (`code-buddy/sample-workspace/Package.swift` is not one of these — it's a
+`defaultSDKVersion` line and a small `knownSDKReleases` table — the current release and the
+earlier ones still supported, back to the last 2.x. (`code-buddy/sample-workspace/Package.swift` is not one of these — it's a
 dependency-free fixture for the code-buddy walkthrough, not an SDK consumer.)
 
 ```swift
-let defaultSDKVersion = "3.0.0-GA"
+let defaultSDKVersion = "3.1.0-RC"
 
 let knownSDKReleases: [String: SDKRelease] = [
     "2.3.0-GA": SDKRelease(url: "…/v2.3.0-GA/LocalLMLabSDKCore-2.3.0-GA.xcframework.zip",
                            checksum: "7821197d…"),
+    "2.3.1-GA": SDKRelease(url: "…/v2.3.1-GA/LocalLMLabSDKCore-2.3.1-GA.xcframework.zip",
+                           checksum: "0dc1e302…"),
     "3.0.0-GA": SDKRelease(url: "…/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip",
                            checksum: "2b286cfe…"),
+    "3.1.0-RC": SDKRelease(url: "…/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
+                           checksum: "67f71244…"),
 ]
 ```
 
@@ -188,10 +192,10 @@ every module ships its own checksum (`Core`, `Inference`, `Remote`, and `Claude`
 distinct `.xcframework.zip.sha256`; don't reuse Core's for another module):
 
 ```bash
-curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip.sha256
-# → 2b286cfecae1f6596c64255d72550a30f6f3cfe8323e4aa2a5176a4275699451
-curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKClaude-3.0.0-GA.xcframework.zip.sha256
-# → d610c8e5c82402ed2e898eb239ef8af02983c459b73ec531e84781d478a6d159
+curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip.sha256
+# → 67f7124442a0bf209f7a5c04c234cd5abac66072472be2b96c701323934b8d5b
+curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip.sha256
+# → 89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 ```
 
 Then point `defaultSDKVersion` at it (works everywhere, Xcode included) or pass

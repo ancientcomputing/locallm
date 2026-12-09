@@ -12,23 +12,32 @@ public struct ChatSidebar<Footer: View>: View {
     let conversations: ((String) -> [ConversationMeta])?
     let responding: Bool
     let notice: String?
+    let detail: ((ConversationMeta) -> String?)?
     let footer: () -> Footer
     /// The highlighted row: follows `selection`, and snaps back to it after a click the app refuses.
     @State private var shown: UUID?
     @State private var query = ""
+    /// The chats the last search found, by Return (nil: every chat). Run off the main thread (`searchInBackground`):
+    /// run in the list's body on every keystroke, it read every chat's saved messages (5.6 MB for one long chat) and
+    /// could stall the window.
+    @State private var found: [UUID]?
+    @State private var searching: Task<Void, Never>?
     @State private var renaming: UUID?
     @State private var newTitle = ""
     /// The rename field has the keyboard: given when Rename is chosen, so typing edits the title at once.
     @FocusState private var renameFocused: Bool
 
     /// - Parameters:
-    ///   - conversations: the chats listed for a search (empty: all); `store.search` by default.
+    ///   - conversations: the chats listed for a search (empty: all), as typed; by default the search runs on Return,
+    ///     off the main thread (`ConversationStore.searchInBackground`).
     ///   - responding: the open chat is replying. The app refuses a switch then, so a click on another chat
     ///     still goes to `open` (to say why) but its row isn't left highlighted.
     ///   - notice: a line under the list, such as why the app refused a click ("Wait for this reply…").
+    ///   - detail: a short line after each chat's date, such as its model.
     ///   - footer: under the list.
     public init(store: ConversationStore, selection: UUID?, open: @escaping (UUID) -> Void, delete: @escaping (UUID) -> Void,
                 conversations: ((String) -> [ConversationMeta])? = nil, responding: Bool = false, notice: String? = nil,
+                detail: ((ConversationMeta) -> String?)? = nil,
                 @ViewBuilder footer: @escaping () -> Footer) {
         self.store = store
         self.selection = selection
@@ -37,6 +46,7 @@ public struct ChatSidebar<Footer: View>: View {
         self.conversations = conversations
         self.responding = responding
         self.notice = notice
+        self.detail = detail
         self.footer = footer
         _shown = State(initialValue: selection)
     }
@@ -74,7 +84,13 @@ public struct ChatSidebar<Footer: View>: View {
             if store.conversations.isEmpty {
                 Text("No chats yet").foregroundStyle(.secondary).selectionDisabled()
             }
-            ForEach(conversations?(query) ?? store.search(query)) { meta in
+            if searching != nil {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Searching…") }
+                    .foregroundStyle(.secondary).selectionDisabled()
+            } else if conversations == nil, let found, found.isEmpty {
+                Text("No chats match").foregroundStyle(.secondary).selectionDisabled()
+            }
+            ForEach(listed) { meta in
                 Group {
                     if renaming == meta.id {
                         // Focused on Rename, title selected (as Finder does): without it the list kept the keyboard,
@@ -90,7 +106,11 @@ public struct ChatSidebar<Footer: View>: View {
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(meta.title).lineLimit(1)
-                            Text(meta.updated, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 4) {
+                                Text(meta.updated, format: .relative(presentation: .named))
+                                if let line = detail?(meta) { Text("· \(line)").lineLimit(1) }
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -107,7 +127,39 @@ public struct ChatSidebar<Footer: View>: View {
             }
         }
         .searchable(text: $query, placement: .sidebar, prompt: "Search chats")
+        .onSubmit(of: .search) { search() }
+        .onChange(of: query) { _, new in
+            // Cleared: every chat again, and a search still running is dropped.
+            if new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clearSearch() }
+        }
         .onChange(of: selection) { _, new in shown = new }
+    }
+
+    /// The chats the list shows: the app's own pick for a search, else the last search's (in the store's order, so a
+    /// renamed or deleted chat shows as it is now), else every chat.
+    private var listed: [ConversationMeta] {
+        if let conversations { return conversations(query) }
+        guard let found else { return store.conversations }
+        let ids = Set(found)
+        return store.conversations.filter { ids.contains($0.id) }
+    }
+
+    private func search() {
+        guard conversations == nil else { return }
+        searching?.cancel()
+        let text = query
+        searching = Task { @MainActor in
+            let ids = await store.searchInBackground(text)
+            guard !Task.isCancelled else { return }
+            found = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : ids
+            searching = nil
+        }
+    }
+
+    private func clearSearch() {
+        searching?.cancel()
+        searching = nil
+        found = nil
     }
 
     private func commitRename(_ id: UUID) {
@@ -118,9 +170,10 @@ public struct ChatSidebar<Footer: View>: View {
 
 public extension ChatSidebar where Footer == EmptyView {
     init(store: ConversationStore, selection: UUID?, open: @escaping (UUID) -> Void, delete: @escaping (UUID) -> Void,
-         conversations: ((String) -> [ConversationMeta])? = nil, responding: Bool = false, notice: String? = nil) {
+         conversations: ((String) -> [ConversationMeta])? = nil, responding: Bool = false, notice: String? = nil,
+         detail: ((ConversationMeta) -> String?)? = nil) {
         self.init(store: store, selection: selection, open: open, delete: delete, conversations: conversations,
-                  responding: responding, notice: notice) { EmptyView() }
+                  responding: responding, notice: notice, detail: detail) { EmptyView() }
     }
 }
 

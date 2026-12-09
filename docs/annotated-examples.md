@@ -67,15 +67,15 @@ non-comment lines; these examples are commented far more heavily than production
 | [`os-matrix`](#examplesos-matrix) | 74 | 97 | one binary that runs on macOS 26 **and** 27, model families gated by OS at registration |
 | [`repo-qa-local`](#examplesrepo-qa-local) | 97 | 144 | `repo-qa` again, but the answer comes from a downloaded open-weight MLX model, **pinned** to a reviewed commit (the model layer) |
 | [`components-demo`](#examplescomponents-demo) | 141 | 189 | a working "add / manage MCP servers" screen from prebuilt `Components` views, no MCP UI written |
-| [`plate-today-tools`](#examplesplate-today-tools) | 149 | 235 | Calendar + Reminders + Todoist (OAuth MCP) → a spoken-language day summary, on Core's ready-made tools |
+| [`plate-today-tools`](#examplesplate-today-tools) | 153 | 245 | Calendar + Reminders + Todoist (OAuth MCP) → a spoken-language day summary, on Core's ready-made tools |
 | [`workspace-buddy`](#examplesworkspace-buddy) | 173 | 227 | sandboxed AI edits to a user-picked folder, on-device model, a security-scoped bookmark that survives relaunch |
 | [`workspace-buddy-local`](#examplesworkspace-buddy-local) | 270 | 353 | `workspace-buddy` + a downloaded MLX model, running **inside** the App Sandbox, streaming its answer |
-| [`plate-today`](#examplesplate-today) | 216 | 359 | the same day summary as `plate-today-tools`, built with hand-written `Tool` adapters (Path B) |
+| [`plate-today`](#examplesplate-today) | 220 | 368 | the same day summary as `plate-today-tools`, built with hand-written `Tool` adapters (Path B) |
 | [`model-switch`](#examplesmodel-switch) | 328 | 415 | GPT / Claude online / OpenRouter + on-device, one chat call site, provider-run web search + citations (4 files) |
 | [`security-demo`](#examplessecurity-demo) | 432 | 588 | a "Security" panel → `limited(toMaxImpact:)` (which tools) + `ConfirmingToolAuthorizer` (whether they ask), a frontier model against Calendar + Todoist MCP (7 files) |
 | [`code-buddy`](#examplescode-buddy) | 315 | 418 | a CLI coding agent: two models with routing, workspace + host `Process` tools, MCP, a persistent REPL session (2 files) |
 | [`aiql`](#examplesaiql) | 403 | 515 | a plain-English request → one read-only SQL `SELECT` over an MCP dataset → the CSV you asked for, sandboxed SwiftUI, zero fabricated values; a pinned default model and a trust policy for the free-text picker |
-| [`vistanova`](#examplesvistanova) | 939 | 1,309 | a tiny local search engine: web search through a Tavily MCP server on one local model, summaries from a **pinned** MLX model on another; defends against a model that skips the tool call (7 files) |
+| [`vistanova`](#examplesvistanova) | 937 | 1,307 | a tiny local search engine: web search through a Tavily MCP server on one local model, summaries from a **pinned** MLX model on another; defends against a model that skips the tool call (7 files) |
 | [`mcp-chat`](#examplesmcp-chat) | 948 | 1,149 | a chat with a local model where an MCP server's own interactive view (Todoist's task list) shows up under the tool call: the conversation is `hostTranscript`, the view is `MCPAppsHost` (4 files, views excerpted) |
 | [`components-updates-demo`](#examplescomponents-updates-demo) | 158 | 182 | the `Components` model **onboarding**, **update** and **versions** views, driven by simulated sources so every state is reachable |
 | [`mlx-control-room`](#examplesmlx-control-room) | 1,431 | 1,806 | every MLX knob with a gauge, plus the supply-chain flow made visible: validate, download, **pin**, update, roll back, clean up (excerpted; UI omitted) |
@@ -87,9 +87,9 @@ argument parsing.
 
 ## `examples/plate-today`
 
-*`Sources/PlateToday/PlateTodayApp.swift` — 216 lines of code (359 with comments).*
+*`Sources/PlateToday/PlateTodayApp.swift` — 220 lines of code (368 with comments).*
 
-Demonstrates `Core` directly: Calendar/Reminders connectors (plus opt-in Location and Contacts tools), the MCP client, Keychain-backed OAuth
+A Mac app that answers *what's on my plate today?*: it reads today's Calendar events, open Reminders and Todoist tasks, and has Apple's on-device model write one short summary of your day. It uses `Core` directly: Calendar/Reminders connectors (plus opt-in Location and Contacts tools), the MCP client, Keychain-backed OAuth
 — no `Components` involved. This is "Path B" — a hand-written `Tool` adapter per connector; see
 [`plate-today-tools`](#examplesplate-today-tools)
 below for the same app rebuilt on Core's ready-made "Path A" `Tool`s instead.
@@ -118,9 +118,10 @@ struct TodaysEventsTool: Tool {
     let description = "Retrieve the user's calendar events for today"
 
     // Zero-property Arguments is valid and correct for a no-input tool (proven by Core's
-    // ClockTool). Don't add a placeholder field to satisfy the schema: FoundationModels
-    // sometimes calls a tool with genuinely empty generated content when no argument makes
-    // sense, and a required-but-unused field then fails to decode from that empty content.
+    // ClockTool) -- an earlier "unused placeholder" field here was a fragile workaround that
+    // actively caused decode failures: FoundationModels sometimes calls a tool with genuinely
+    // empty generated content when no argument makes sense, and a required-but-unused field then
+    // fails to decode from that empty content.
     @Generable
     struct Arguments {}
 
@@ -144,9 +145,10 @@ struct TodaysRemindersTool: Tool {
     let description = "Retrieve the user's incomplete reminders due today"
 
     // Zero-property Arguments is valid and correct for a no-input tool (proven by Core's
-    // ClockTool). Don't add a placeholder field to satisfy the schema: FoundationModels
-    // sometimes calls a tool with genuinely empty generated content when no argument makes
-    // sense, and a required-but-unused field then fails to decode from that empty content.
+    // ClockTool) -- an earlier "unused placeholder" field here was a fragile workaround that
+    // actively caused decode failures: FoundationModels sometimes calls a tool with genuinely
+    // empty generated content when no argument makes sense, and a required-but-unused field then
+    // fails to decode from that empty content.
     @Generable
     struct Arguments {}
 
@@ -174,14 +176,15 @@ struct TodaysLocationTool: Tool {
     let description = "Returns the user's current one-shot location (place name, if available) — useful as input to the weather tool."
 
     // Zero-property Arguments is valid and correct for a no-input tool (proven by Core's
-    // ClockTool). Don't add a placeholder field to satisfy the schema: FoundationModels
-    // sometimes calls a tool with genuinely empty generated content when no argument makes
-    // sense, and a required-but-unused field then fails to decode from that empty content.
+    // ClockTool) -- an earlier "unused placeholder" field here was a fragile workaround that
+    // actively caused decode failures: FoundationModels sometimes calls a tool with genuinely
+    // empty generated content when no argument makes sense, and a required-but-unused field then
+    // fails to decode from that empty content.
     @Generable
     struct Arguments {}
 
     func call(arguments: Arguments) async throws -> String {
-        let access = await Connectors.requestAccess(.location)        // ← SDK
+        let access = await SystemPermissions.requestAccess(.location)        // ← SDK
         guard access.granted else { return access.error ?? "Location access not granted." }
 
         guard let location = await LocationAccess.shared.currentLocation() else {  // ← SDK
@@ -201,12 +204,16 @@ struct TodaysLocationTool: Tool {
 // MARK: - Contacts tool (via Core's ContactsAccess connector)
 
 #if PLATETODAY_INCLUDE_CONTACTS
-// Permission-gated like TodaysLocationTool, so it lives in the app rather than in Core. Mirrors
-// LocalLM Lab's own SearchContactsTool: same name, description, and read-only guarantee.
+// Same "not shipped as part of Core, permission-gated so the app decides how to expose it"
+// reasoning as TodaysLocationTool above. Mirrors LocalLM Lab's own SearchContactsTool — same
+// name, description, and read-only guarantee, minus that tool's socket round-trip to a separate
+// process (plate-today is single-process, so it calls ContactsAccess directly).
 //
-// Build-time opt-in, default off: contacts aren't part of a daily summary, so this is an
-// on-demand lookup the model uses when a person's name comes up, and the default build avoids
-// an extra Contacts permission prompt.
+// Build-time opt-in, default off — unlike Calendar/Reminders, Contacts isn't part of plate-
+// today's actual "what's on my plate today" narrative (there's no daily contacts digest), so it
+// only makes sense as an on-demand lookup the model reaches for if a person's name comes up
+// (e.g. enriching a calendar event's attendee) — not something to prompt for unconditionally.
+// Also avoids an extra TCC prompt for anyone just trying the default build.
 struct SearchContactsTool: Tool {
     let name = "searchContacts"
     let description = "Searches the user's Contacts by name and returns matching contacts — name, organization, phone numbers, and email addresses. Only call this when the user is explicitly asking to look up, find, or search for a person in their Contacts, or when enriching a calendar/reminder item that names a specific person. Read-only; cannot create, modify, or delete contacts."
@@ -218,7 +225,7 @@ struct SearchContactsTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        let access = await Connectors.requestAccess(.contacts)        // ← SDK
+        let access = await SystemPermissions.requestAccess(.contacts)        // ← SDK
         guard access.granted else { return access.error ?? "Contacts access not granted." }
 
         let matches = ContactsAccess.search(query: arguments.query, limit: 10)  // ← SDK
@@ -243,9 +250,10 @@ struct TodoistTasksTool: Tool {
     let serverURL: URL
 
     // Zero-property Arguments is valid and correct for a no-input tool (proven by Core's
-    // ClockTool). Don't add a placeholder field to satisfy the schema: FoundationModels
-    // sometimes calls a tool with genuinely empty generated content when no argument makes
-    // sense, and a required-but-unused field then fails to decode from that empty content.
+    // ClockTool) -- an earlier "unused placeholder" field here was a fragile workaround that
+    // actively caused decode failures: FoundationModels sometimes calls a tool with genuinely
+    // empty generated content when no argument makes sense, and a required-but-unused field then
+    // fails to decode from that empty content.
     @Generable
     struct Arguments {}
 
@@ -334,15 +342,19 @@ final class PlateTodayModel: ObservableObject {
         summarizeNote = ", including the weather"
         #endif
         #if PLATETODAY_INCLUDE_CONTACTS
-        // Not added to `checks`: it's an on-demand lookup, not something to check every run.
+        // Deliberately not added to `checks` — this is an on-demand enrichment tool (see
+        // SearchContactsTool's own description), not a fourth thing to unconditionally check
+        // every run the way calendar/reminders/Todoist are.
         tools.append(SearchContactsTool())
         #endif
         let prompt = """
         What's on my plate today? Check \(checks.joined(separator: ", ")). Summarize my day in a \
         friendly, concise way\(summarizeNote).
         """
-        // The session comes from the SDK, so every tool call passes an authorizer (these tools only read and there
-        // is no one to ask, so AllowingToolAuthorizer; a tool that changes data would use ConfirmingToolAuthorizer).
+        // The session comes from the SDK, so every tool call passes an authorizer. In 3.0 a session with none refuses
+        // anything that may change data. These tools only read, and this one-shot summary has no place to ask the user,
+        // so it passes AllowingToolAuthorizer(). An app whose tools change data passes ConfirmingToolAuthorizer instead
+        // (docs/tool-authorizer.md). Handing the tools to Apple's LanguageModelSession(tools:) would skip the authorizer.
         let lab = LocalLMLab(configuration: .init(providers: [SystemModelProvider()]))  // ← SDK
         lab.models.route(.chat, to: .system)                                            // ← SDK
 
@@ -459,9 +471,9 @@ setup that would look the same regardless of where the tools' data comes from.
 
 ## `examples/plate-today-tools`
 
-*`Sources/PlateTodayTools/PlateTodayToolsApp.swift` — 149 lines of code (235 with comments) — 67 fewer lines of code than `plate-today` for the same app.*
+*`Sources/PlateTodayTools/PlateTodayToolsApp.swift` — 153 lines of code (245 with comments) — 67 fewer lines of code than `plate-today` for the same app.*
 
-The Path A twin of plate-today above — same app, same UI, same connectors, rebuilt on Core's
+The same app as `plate-today` above: the same window, the same three sources and the same summary of your day. It is the Path A twin, rebuilt on Core's
 ready-made FoundationModels Tools ([`sdk-guide.md`, "Two paths to tool-calling"](sdk-guide.md#two-paths-to-tool-calling-ready-made-tools-or-write-your-own)) instead of hand-writing a `Tool` struct
 per connector. Marked the same way, plus `// ← SDK (Path A)` specifically on lines that only exist
 *because* a ready-made Tool replaces what used to be a whole hand-written struct — diff this
@@ -474,6 +486,12 @@ against the section above to see the two approaches side by side.
 // PlateTodayApp.swift to see the "Path A vs Path B" difference described in
 // docs/sdk-guide.md ("Two paths to tool-calling") in actual code, not just prose — every place the two files
 // diverge is called out below with a `DIFF FROM plate-today:` comment.
+//
+// SwiftUI app shape (not a bare CLI): launch -> request Calendar/Reminders/Todoist access on
+// first run -> pull + synthesize -> show result -> Done closes the app. Packaged as a real signed
+// .app bundle by build-and-sign.sh, same signing discipline as plate-today, for the same reason:
+// a bare SwiftPM executable can't get TCC grants (no Info.plist/usage-description strings, no
+// code signing).
 
 import Foundation
 import FoundationModels
@@ -483,12 +501,6 @@ import SwiftUI
 // MARK: - Calendar, Reminders, Location, Contacts tools
 
 // DIFF FROM plate-today: no TodaysEventsTool/TodaysRemindersTool/TodaysLocationTool/
-// SearchContactsTool structs here at all — GetUpcomingEventsTool, GetUpcomingRemindersTool,
-// GetCurrentLocationTool, and SearchContactsTool are Core types, instantiated directly in
-// fetch() below. ~130 fewer lines than the section above, in exchange for one real behavioral
-// difference: these ready-made Tools don't call requestAccess() lazily inside call() the way
-// plate-today's hand-written ones do, so this app requests access up front instead — see
-// requestConnectorAccess() below.
 
 // MARK: - View model driving the launch -> fetch -> show -> Done flow
 
@@ -513,35 +525,48 @@ final class PlateTodayToolsModel: ObservableObject {
         Task { await fetch() }
     }
 
+    // Identical to plate-today's cleanUpBeforeQuit() — MCPServerManager/removeServer(_:) don't
+    // change between Path A and Path B, only how the resulting tool gets built (see
+    // buildTodoistTool below).
     func cleanUpBeforeQuit() {
         manager.removeServer(MCPServerID(rawValue: todoistURL.absoluteString))  // ← SDK
     }
 
-    // DIFF FROM plate-today: request access up front, before any Tool exists — Path A's
-    // ready-made Tools need this instead of requesting lazily inside call().
+    // DIFF FROM plate-today: request access up front, before any Tool exists — see this file's
+    // top-of-file comment for why Path A's ready-made Tools need this instead of requesting
+    // lazily inside call(). SystemPermissions.requestAccess(_:) is the same unified facade
+    // docs/sdk-guide.md ("Connectors")'s first example uses; CalendarAccess/RemindersAccess also
+    // expose their own .requestAccess() directly, used interchangeably here just to show both
+    // spellings work.
     private func requestConnectorAccess() async -> String? {
         let calendarAccess = await CalendarAccess.requestAccess()      // ← SDK
         guard calendarAccess.granted else { return calendarAccess.error ?? "Calendar access not granted." }
         let remindersAccess = await RemindersAccess.requestAccess()    // ← SDK
         guard remindersAccess.granted else { return remindersAccess.error ?? "Reminders access not granted." }
         #if PLATETODAYTOOLS_INCLUDE_LOCATION_WEATHER
-        let locationAccess = await Connectors.requestAccess(.location) // ← SDK
+        let locationAccess = await SystemPermissions.requestAccess(.location) // ← SDK
         guard locationAccess.granted else { return locationAccess.error ?? "Location access not granted." }
         #endif
         #if PLATETODAYTOOLS_INCLUDE_CONTACTS
-        let contactsAccess = await Connectors.requestAccess(.contacts) // ← SDK
+        let contactsAccess = await SystemPermissions.requestAccess(.contacts) // ← SDK
         guard contactsAccess.granted else { return contactsAccess.error ?? "Contacts access not granted." }
         #endif
         return nil
     }
 
-    // DIFF FROM plate-today's TodoistTasksTool: that hand-written tool pinned specific arguments
-    // on every call regardless of what the model asked for, and gave the tool its own curated
-    // name/description independent of the real server. MCPTool exposes the tool exactly as
-    // Todoist's own server defines it — real name, real description, real full argument schema
-    // (built at runtime from the server's JSON Schema) — and leaves every argument up to the
-    // model. A real tradeoff, not just less code: see the prompt below, which now has to ask
-    // explicitly for "excluding anything overdue" to compensate.
+    // DIFF FROM plate-today's TodoistTasksTool: that hand-written tool pinned specific
+    // arguments on every call (startDate: "today", overdueOption: "exclude-overdue") regardless
+    // of what the model asked for, and gave the tool its own curated name/description
+    // ("getTodoistTasksDueToday") independent of the real server. MCPTool exposes the tool
+    // exactly as Todoist's own server defines it — real name ("find-tasks-by-date"), real
+    // description, real full argument schema (built at runtime from the server's JSON Schema via
+    // FoundationModels' DynamicGenerationSchema) — and leaves every argument, including
+    // overdueOption, up to the model. That's a real tradeoff, not just less code: Path A here
+    // gives up the "always exclude overdue" guarantee plate-today pins by construction, in
+    // exchange for zero hand-maintained argument-shaping code. The prompt below asks explicitly
+    // for "excluding anything overdue" to compensate — a instructions-level fix, not a
+    // code-level one, since nothing here can force the model's argument choice the way pinning
+    // it in Swift did.
     private func buildTodoistTool() async -> (any Tool)? {
         let connectResult = await manager.addServer(url: todoistURL, displayName: "Todoist")  // ← SDK
         guard case .success(let state) = connectResult else { return nil }
@@ -561,8 +586,8 @@ final class PlateTodayToolsModel: ObservableObject {
             return
         }
 
-        // DIFF FROM plate-today: GetUpcomingEventsTool()/GetUpcomingRemindersTool() straight
-        // from Core, no local struct definitions above to instantiate instead.
+        // DIFF FROM plate-today: GetUpcomingEventsTool()/GetUpcomingRemindersTool() straight from
+        // Core, no local struct definitions above to instantiate instead.
         var tools: [any Tool] = [
             ClockTool(),                                              // ← SDK
             GetUpcomingEventsTool(),                                  // ← SDK (Path A)
@@ -589,8 +614,11 @@ final class PlateTodayToolsModel: ObservableObject {
         What's on my plate today? Check \(checks.joined(separator: ", ")). Summarize my day in a \
         friendly, concise way\(summarizeNote).
         """
-        // The session comes from the SDK, so every tool call passes an authorizer (these tools only read and there
-        // is no one to ask, so AllowingToolAuthorizer; a tool that changes data would use ConfirmingToolAuthorizer).
+        // The session comes from the SDK, so every tool call passes an authorizer. In 3.0 a
+        // session with none refuses anything that may change data. These tools only read, and this one-shot summary
+        // has no place to ask the user, so it passes AllowingToolAuthorizer(). An app whose tools change data passes
+        // ConfirmingToolAuthorizer instead (docs/tool-authorizer.md). Handing the tools to Apple's
+        // LanguageModelSession(tools:) would skip the authorizer altogether.
         let lab = LocalLMLab(configuration: .init(providers: [SystemModelProvider()]))  // ← SDK
         lab.models.route(.chat, to: .system)                                            // ← SDK
 
@@ -607,9 +635,6 @@ extension RouteName {   // ← SDK
     static let chat: RouteName = "chat"   // a route is just a name; lab.models.route(.chat, to: .system) points it at Apple's model
 }
 
-// MARK: - UI, AppDelegate, App (identical in shape to plate-today's — nothing here changes
-// between Path A and Path B, only the OAuth URL scheme differs: "platetodaytools" instead of
-// "platetoday", so both apps' OAuth callbacks can coexist on the same Mac)
 ```
 
 **Tally**: essentially the same line count as plate-today for UI/plumbing, but 124 fewer
@@ -623,7 +648,7 @@ struct), but trades pinned arguments for a raw, server-defined tool surface — 
 
 *`Sources/RepoQA/main.swift` — 66 lines of code (115 with comments) — the smallest SDK program here.*
 
-A third, deliberately different shape: a plain command-line tool, not a signed GUI `.app` — MCP
+A command-line tool that answers a question about a GitHub repository from that repository's own documentation, looked up through [Deepwiki](https://deepwiki.com)'s MCP server by Apple's on-device model. Its shape is deliberately different from the two above: no signed GUI `.app`, because MCP
 touches nothing TCC-gated, so there's no permission prompt to need a real bundle for. Builds an
 `MCPTool` for every tool a server offers, in a loop, entirely from that server's own live schema.
 
@@ -761,16 +786,20 @@ generally.
 
 *`Sources/WorkspaceBuddy/WorkspaceBuddyApp.swift` — 173 lines of code (227 with comments) — the plain-SwiftUI UI section is elided below.*
 
-A fourth shape again: the first reference app that writes to disk, and the first sandboxed by
-default. Pick a folder, describe a change, the on-device model reads/creates/edits files in it via
-`WorkspaceTools` (Path A). The folder-picker/bookmark code (`FolderAccess`) is the documented pattern from
+A Mac app that edits a folder of files from a plain-English request ("add a header comment to every file"), with Apple's on-device model reading and changing only the folder you picked. It is the first reference app that writes to disk, and the first sandboxed by default. The model reads, creates and edits the files through `WorkspaceTools` (Path A). The folder-picker/bookmark code (`FolderAccess`) is the documented pattern from
 [`sdk-guide.md`'s "Filesystem access" section](sdk-guide.md#filesystem-access-security-scoped-bookmarks-example-not-in-core), extended with one real addition — see the `// ← SDK` markers below and the inline comment
 on `withFolderAccessAsync`.
 
 ```swift
-// Workspace Buddy — pick a folder, type a request, the on-device model reads/creates/edits files
-// in it via Core's WorkspaceTools.swift (Path A). Single-turn per request, same minimal shape as
-// plate-today/repo-qa.
+// Workspace Buddy — the SDK's fourth reference app, and its first that writes to disk. Pick a
+// folder, type a request, the on-device model reads/creates/edits files in it via Core's
+// WorkspaceTools.swift (Path A). Single-turn per request, same minimal-reference-app shape as
+// plate-today/repo-qa — not a full multi-turn chat, deliberately, to keep this focused on the
+// filesystem-access story rather than session/history management.
+//
+// Sandboxed unconditionally (see packaging/WorkspaceBuddy.entitlements) — see this file's
+// FolderAccess section for what that actually requires: a security-scoped bookmark, not a plain
+// remembered path.
 
 import Foundation
 import FoundationModels
@@ -779,13 +808,13 @@ import SwiftUI
 
 // MARK: - Folder picker + security-scoped bookmark (see docs/sdk-guide.md ("Filesystem access"))
 
-// Verbatim from the guide's "Filesystem access" pattern, with one real addition not covered
-// there: an async-aware access wrapper. The guide's withFolderAccess<T>(_:) brackets a
-// SYNCHRONOUS body —
+// Verbatim from the guide's "Filesystem access" pattern, with one real addition not covered there: an
+// async-aware access wrapper. The guide's own withFolderAccess<T>(_:) brackets a SYNCHRONOUS body —
 // fine for a single read, but this app's actual file access happens inside
-// LanguageModelSession.respond(to:), which can invoke several tool calls over one async call.
-// The security-scoped access window has to stay open for that whole call, not just a synchronous
-// setup step.
+// LanguageModelSession.respond(to:), which can invoke several tool calls over the course of one
+// async call. The security-scoped access window has to stay open for that whole call, not just a
+// synchronous setup step — see withFolderAccessAsync(_:) below, which is what this app actually
+// uses.
 enum FolderAccess {
     private static let bookmarkKey = "workspaceFolderBookmark"
 
@@ -816,6 +845,7 @@ enum FolderAccess {
             relativeTo: nil,
             bookmarkDataIsStale: &isStale
         ) else { return nil }
+
         if isStale {
             if let refreshed = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
                 UserDefaults.standard.set(refreshed, forKey: bookmarkKey)
@@ -824,8 +854,9 @@ enum FolderAccess {
         return url
     }
 
-    // DIFF FROM the guide's synchronous withFolderAccess<T>(_:): brackets an ASYNC body, so the
-    // access window stays open for a whole LanguageModelSession.respond(to:) call.
+    // DIFF FROM the guide's synchronous withFolderAccess<T>(_:): this brackets an ASYNC body, so the
+    // access window stays open for a whole LanguageModelSession.respond(to:) call — including
+    // every WorkspaceTools call the model makes along the way — not just one synchronous read.
     @MainActor
     static func withFolderAccessAsync<T>(_ body: (URL) async throws -> T) async rethrows -> T? {
         guard let url = resolveBookmarkedFolder() else { return nil }
@@ -875,8 +906,10 @@ final class WorkspaceBuddyModel: ObservableObject {
         }
 
         let result: String? = await FolderAccess.withFolderAccessAsync { root in
-            // No DeleteWorkspaceFileTool here — available in Core (see WorkspaceTools.swift) for
-            // a host app that explicitly wants it, just not wired in by default.
+            // No DeleteWorkspaceFileTool here — a coding assistant that can delete files
+            // unprompted is a meaningfully bigger risk than one that can only read/create/edit;
+            // it's still available in Core (see WorkspaceTools.swift) for a host app that
+            // explicitly wants it, just not wired in by default here.
             let tools: [any Tool] = [
                 ListWorkspaceFilesTool(root: root),                   // ← SDK (Path A)
                 ReadWorkspaceFileTool(root: root),                    // ← SDK (Path A)
@@ -910,7 +943,6 @@ final class WorkspaceBuddyModel: ObservableObject {
     }
 }
 
-// MARK: - UI (ordinary SwiftUI — folder path display, a text field, a Go button, a result view)
 ```
 
 **Tally**: of 109 lines of actual code (excluding the UI section, which is plain SwiftUI with no
@@ -924,7 +956,7 @@ sandbox is four one-line Tool instantiations, not a filesystem library to write 
 
 *`Sources/ComponentsDemo/ComponentsDemoApp.swift` — 141 lines of code (189 with comments).*
 
-Demonstrates `Components`: the prebuilt server picker, resource/prompt browsing — no hand-written
+A window for connecting your own MCP servers: add one by address, sign in, browse its tools, resources and prompts, and turn each on or off. It is built on `Components`: the prebuilt server picker, resource/prompt browsing — no hand-written
 MCP-management UI at all.
 
 ```swift
@@ -1129,14 +1161,12 @@ of whether it uses `Components` or not.
 
 *315 lines of code across the app's two files, `main.swift` + `ProcessTools.swift` (below).*
 
-The fullest **model-layer** example (see also
+A command-line coding assistant: point it at a project and give it a task, and a downloaded open-weight model reads and edits the files and runs `git` and the tests until it's done, all on the Mac. It is the fullest **model-layer** example (see also
 [`repo-qa-local`](#examplesrepo-qa-local) for the minimal one, and
 [`workspace-buddy-local`](#examplesworkspace-buddy-local)
 for the sandboxed one, both annotated below), and one of several linking a second binary, `LocalLMLabSDKInference.xcframework`
 (the MLX runtime). Lines that touch it are marked `// ← SDK (Inference)`; `// ← SDK` is Core as
-elsewhere. A CLI coding agent: point it at a repo, give it a task (one-shot) or omit the task to
-get a `>>` loop over one persistent session, and it downloads an open-weight MLX model on first
-run (pinned to the exact commit the example was tried against, so a fresh download never silently
+elsewhere. With no task it runs a `>>` loop over one persistent session. It downloads an open-weight MLX model on first run (pinned to the exact commit the example was tried against, so a fresh download never silently
 picks up whatever `main` has become), then drives Core's Workspace tools + host `Process` tools + (auto) MCP tools through a routed
 `LocalLMLabSession`. Ctrl-C cancels the running turn — reaching the `Process` tools so a child
 `swift test` is terminated, not orphaned — and quits from an idle prompt. Because a coding agent's
@@ -1156,9 +1186,7 @@ import LocalLMLabSDKCore                                              // ← SDK
 import LocalLMLabSDKInference                                         // ← SDK (Inference)
 
 // code-buddy — a minimal coding agent on the LocalLM SDK.
-//   code-buddy [--route heavy|light] [--heavy <repo>] [--light <repo>]
 //              [--test-cmd "<cmd>"] [--no-mcp] [--no-verbose] <workspace-dir> [task...]
-// With a task: run it and stop. Without: a >> loop over one session until `quit` / Ctrl-D.
 
 // The default models are pinned to the exact commits this example was tried against, so a fresh
 // download never silently picks up whatever the repo's `main` has become. A model chosen with
@@ -1176,7 +1204,7 @@ struct Options {
     var light = "mlx-community/Qwen2.5-3B-Instruct-4bit"
     var testCommand = ["swift", "test"]
     var useMCP = true
-    var verbose = true                        // print the per-tool-call trace
+    var verbose = true
     var workspace = ""
     var task = ""
 }
@@ -1202,23 +1230,25 @@ func parseArgs() -> Options {
         exit(2)
     }
     o.workspace = rest[0]
-    o.task = rest.dropFirst().joined(separator: " ")   // empty ⇒ interactive
+    o.task = rest.dropFirst().joined(separator: " ")
     return o
 }
 
 func note(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 
-// SIGINT on a background dispatch queue, so the handler fires even while the main thread is
-// parked in readLine(). Built in a non-isolated function on purpose: a closure formed in
-// @MainActor scope is inferred main-actor-isolated, and Dispatch then traps when it runs off the
-// main queue.
+/// Watch SIGINT on a background dispatch queue so the handler fires even while the main
+/// thread is parked in `readLine()`. Built in a *non-isolated* function on purpose: a
+/// closure formed in `@MainActor` scope gets inferred as main-actor-isolated, and the
+/// Dispatch runtime then asserts it runs on the main queue — it doesn't, so the process
+/// traps in `_dispatch_assert_queue_fail`. Keeping this here makes the handler plainly
+/// `@Sendable`. It only touches `Interrupt` (Sendable), `note`, and `exit`.
 func startSigintWatch(_ interrupt: Interrupt) -> any DispatchSourceSignal {
     signal(SIGINT, SIG_IGN)
     let src = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
     src.setEventHandler {
         if interrupt.fire() {
             note("\nquitting…")
-            exit(130)                       // process exit; no explicit session.cancel() here
+            exit(130)  // process is going away; no @MainActor cleanup to do
         }
         note("\n^C  interrupting this turn — Ctrl-C again to quit")
     }
@@ -1226,15 +1256,18 @@ func startSigintWatch(_ interrupt: Interrupt) -> any DispatchSourceSignal {
     return src
 }
 
-// Ctrl-C policy: first press during a turn cancels *that turn* and returns to the prompt;
-// a press at an idle prompt — or a second press mid-turn — quits.
+/// Ctrl-C policy: the first press during a turn cancels *that turn* and drops back to the
+/// prompt; a press at an idle prompt — or a second press during a turn — quits.
 final class Interrupt: @unchecked Sendable {
     private let lock = NSLock()
     private var turn: Task<Void, Never>?
-    private var armed = false
+    private var armed = false  // a turn was already interrupted; next Ctrl-C quits
+
     func begin(_ t: Task<Void, Never>) { lock.lock(); turn = t; armed = false; lock.unlock() }
     func end() { lock.lock(); turn = nil; armed = false; lock.unlock() }
-    func fire() -> Bool {   // → true means "quit now"
+
+    /// Handle one Ctrl-C. Returns true if the process should quit now.
+    func fire() -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard let turn, !armed else { return true }
         turn.cancel()
@@ -1251,9 +1284,6 @@ func run() async {
         note("workspace \(root.path) does not exist"); exit(1)
     }
 
-    // The whole model layer, wired in four lines: an MLX provider capped at one resident model
-    // (the memory story for a constrained Mac) and pinned to the reviewed commits above, a
-    // LocalLMLab bundling it with Apple's on-device provider as fallback, and two named routes.
     let mlx = MLXModelProvider(residentModelLimit: 1, pinnedRevisions: shippedPins, pinStore: MLXFilePinStore())   // ← SDK (Inference)
     let lab = LocalLMLab(configuration: .init(providers: [mlx, SystemModelProvider()]))   // ← SDK
     lab.models.route(.heavy, to: ModelID(scheme: "mlx", rest: opts.heavy)!)   // ← SDK
@@ -1262,7 +1292,7 @@ func run() async {
     let modelID = lab.models.modelID(for: opts.route)!               // ← SDK
     note("SDK \(LocalLMLabSDKVersion.current) · route .\(opts.route) → \(modelID)")   // ← SDK
 
-    // Pre-flight (no download) then a streamed download if the weights aren't local yet.
+    // Pre-flight + download if needed.
     if case .notDownloaded = lab.models.availability(for: modelID) {  // ← SDK
         let repo = modelID.rest
         let pre = try? await mlx.validate(repo)                       // ← SDK (Inference)
@@ -1294,8 +1324,8 @@ func run() async {
         EditWorkspaceFileTool(root: root),                           // ← SDK
         WriteWorkspaceFileTool(root: root),                          // ← SDK
         ListWorkspaceFilesTool(root: root),                          // ← SDK
-        GitTool(root: root),                    // host-owned — see ProcessTools.swift below
-        RunTestsTool(root: root, command: opts.testCommand),         // host-owned
+        GitTool(root: root),
+        RunTestsTool(root: root, command: opts.testCommand),
     ]
 
     // … plus (auto) MCP tools: add a no-auth server and its tools merge into the session.
@@ -1303,7 +1333,7 @@ func run() async {
         note("connecting DeepWiki (docs lookup)…")
         let result = await lab.mcp.addServer(url: URL(string: "https://mcp.deepwiki.com/mcp")!, displayName: "DeepWiki")   // ← SDK
         if case .success(let state) = result {
-            // read_wiki_contents dumps an entire wiki unscoped, so it stays off.
+            // read_wiki_contents dumps an entire wiki unscoped — see repo-qa's note.
             for tool in state.tools where tool.name == "read_wiki_contents" {
                 lab.mcp.setToolEnabled(false, server: state.id, tool: tool.name)   // ← SDK
             }
@@ -1325,19 +1355,18 @@ func run() async {
         because a small model got each of them wrong in real runs)
         """
 
-    // One call: a session on the chosen route, with these tools AND the enabled MCP tools merged.
     let session: LocalLMLabSession                                   // ← SDK
     do {
-        // SDK 3.0: with no authorizer a session denies anything that changes data, and a coding
-        // agent's job is to edit files and run tests. This CLI runs with nobody at a prompt, so
-        // every call runs unasked. An app with a UI would pass a ConfirmingToolAuthorizer instead.
+        // SDK 3.0: a session with no authorizer is fail-closed (reads run, anything that changes data is denied), and a
+        // coding agent's whole job is to edit files and run tests. This is a CLI the developer runs on their own
+        // repository with nobody at a prompt, so it says so: every call runs unasked, as it did before 3.0. An app
+        // with a UI would pass a ConfirmingToolAuthorizer here instead.
         session = try lab.makeSession(route: opts.route, tools: tools, instructions: instructions,   // ← SDK
                                       authorizer: AllowingToolAuthorizer())   // ← SDK
     } catch {
         note("makeSession failed: \(error)"); exit(1)
     }
 
-    // .events is the tool-call / compaction progress stream — this is the whole trace UI.
     let events = Task { @MainActor in
         for await event in session.events {                          // ← SDK
             switch event {
@@ -1353,11 +1382,12 @@ func run() async {
     let interrupt = Interrupt()
     let sigint = startSigintWatch(interrupt)
 
-    // One turn, through the session's own turn method (not `languageModelSession`, the escape
-    // hatch that skips the SDK's turn handling). session.streamResponse yields the reply so far —
-    // *usually* append-only, but not across a tool
-    // call, and not when a reasoning model drops its <think> block once the answer begins.
-    // So diff against what we actually printed rather than slicing at a running offset.
+    // One turn: stream the model's answer to stdout, through the session's own turn method
+    // (not `languageModelSession`, the escape hatch that skips the SDK's turn handling).
+    // session.streamResponse yields the reply so far — *usually* append-only — but not across a tool call, and not when a reasoning
+    // model drops its <think> block once the answer proper begins. So diff against what we
+    // actually printed: extend it when the snapshot grows, and when a snapshot diverges
+    // (new segment) print it whole rather than slicing off its head.
     func ask(_ prompt: String) async {
         do {
             var shown = ""
@@ -1366,7 +1396,7 @@ func run() async {
                 if content.hasPrefix(shown) {
                     print(content.dropFirst(shown.count), terminator: "")
                 } else if shown.hasPrefix(content) {
-                    continue                        // snapshot shrank; already shown
+                    continue  // snapshot shrank but we've already shown it
                 } else {
                     print(shown.isEmpty ? content : "\n" + content, terminator: "")
                 }
@@ -1377,7 +1407,7 @@ func run() async {
         } catch is CancellationError {
             note("\n(interrupted — nothing further will run)")
         } catch {
-            if Task.isCancelled {                // a cancelled turn can surface as another error
+            if Task.isCancelled {
                 note("\n(interrupted — nothing further will run)")
             } else {
                 note("\nerror: \(await GenerationErrorDescription.describe(error))")   // ← SDK
@@ -1385,7 +1415,7 @@ func run() async {
         }
     }
 
-    // Run a turn as a cancellable child Task the Ctrl-C handler can reach.
+    // Run one turn as a cancellable child Task so the Ctrl-C handler can reach it.
     func turn(_ prompt: String) async {
         let t = Task { await ask(prompt) }
         interrupt.begin(t)
@@ -1394,9 +1424,11 @@ func run() async {
     }
 
     if !opts.task.isEmpty {
+        // One-shot: run the task given on the command line and stop.
         note("\n--- task: \(opts.task) ---\n")
         await turn(opts.task)
     } else {
+        // Interactive: one persistent session, a >> prompt per turn, until `quit`/Ctrl-D.
         note("\ncode-buddy — interactive. Type a request; `quit`, Ctrl-D, or Ctrl-C at the prompt to exit.\n")
         while true {
             print(">> ", terminator: "")
@@ -1442,11 +1474,16 @@ marks — it's here to show the boundary, not a touchpoint.
 
 ```swift
 import Foundation
-import FoundationModels                    // only for the `Tool` / `@Generable` protocols
+import FoundationModels
+
+// Host-owned tools built on `Process` — the R15 pattern. The SDK does NOT ship these
+// (sandbox + MAS incompatibility); a Developer-ID host implements process execution itself,
+// scoped to the workspace, with its own safety policy. This file is that worked example.
 
 /// Runs `exe args` in `cwd`, capturing stdout+stderr, with a timeout and a truncation cap.
-/// Cancellation-aware: if the calling turn is cancelled (Ctrl-C), the child gets SIGTERM
-/// rather than being left to run orphaned.
+///
+/// Cancellation-aware: if the calling turn is cancelled (Ctrl-C in the interactive loop),
+/// the child gets `SIGTERM` rather than being left to run orphaned.
 func runProcess(_ exe: String, _ args: [String], cwd: URL, timeout: TimeInterval = 240) async -> String {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: exe)
@@ -1455,6 +1492,7 @@ func runProcess(_ exe: String, _ args: [String], cwd: URL, timeout: TimeInterval
     let pipe = Pipe()
     process.standardOutput = pipe
     process.standardError = pipe
+
     do {
         try process.run()
     } catch {
@@ -1463,8 +1501,9 @@ func runProcess(_ exe: String, _ args: [String], cwd: URL, timeout: TimeInterval
 
     let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
-    // Read+wait off-thread so task cancellation reaches us; on cancel, terminate the child
-    // (which closes the pipe and unblocks the read).
+
+    // Read + wait on a background thread so task cancellation can reach us; on cancel,
+    // terminate the child, which closes the pipe and unblocks the read.
     let data: Data = await withTaskCancellationHandler {
         await withCheckedContinuation { (cont: CheckedContinuation<Data, Never>) in
             DispatchQueue.global().async {
@@ -1492,20 +1531,24 @@ func runProcess(_ exe: String, _ args: [String], cwd: URL, timeout: TimeInterval
 /// Read-only git. Mutating subcommands are refused — the host's policy, not the SDK's.
 struct GitTool: Tool {
     let root: URL
+
     static let readOnlySubcommands: Set<String> = [
         "status", "diff", "log", "show", "branch", "blame", "ls-files", "ls-tree",
         "rev-parse", "describe", "remote", "tag", "shortlog", "grep", "cat-file", "reflog",
     ]
+
     @Generable struct Arguments {
         @Guide(description: "A read-only git subcommand with its args, e.g. \"status\", \"diff HEAD~1 -- Sources\", \"log --oneline -10\".")
         var command: String
     }
+
     let name = "git"
     var description: String {
         "Runs a read-only git command in the workspace. Allowed: \(Self.readOnlySubcommands.sorted().joined(separator: ", ")). Mutating commands (commit, push, reset, checkout, clean, rebase) are refused — make edits with editWorkspaceFile instead."
     }
+
     func call(arguments: Arguments) async throws -> String {
-        try Task.checkCancellation()   // a tool call queued after a Ctrl-C never launches
+        try Task.checkCancellation()
         let parts = arguments.command
             .split(whereSeparator: { $0 == " " || $0 == "\n" })
             .map(String.init)
@@ -1520,26 +1563,31 @@ struct GitTool: Tool {
 /// Runs the workspace's test command (host-configured — not inferred).
 struct RunTestsTool: Tool {
     let root: URL
-    let command: [String]                  // e.g. ["swift", "test"] or ["npm", "test", "--silent"]
+    /// e.g. `["swift", "test"]` or `["npm", "test", "--silent"]`.
+    let command: [String]
+
     @Generable struct Arguments {
         @Guide(description: "Optional substring to pass to the test runner's filter, to run a subset. Omit to run all tests.")
         var filter: String?
     }
+
     let name = "run_tests"
     var description: String {
         "Runs the project's test suite (`\(command.joined(separator: " "))`) in the workspace and returns the output. Pass `filter` to run a subset."
     }
+
     func call(arguments: Arguments) async throws -> String {
         try Task.checkCancellation()
         guard let exe = command.first else { return "No test command configured." }
         var args = Array(command.dropFirst())
         if let filter = arguments.filter, !filter.isEmpty {
-            args += ["--filter", filter]
+            args += ["--filter", filter]  // works for `swift test`; adjust per runner
         }
         let resolved = exe.hasPrefix("/") ? exe : (which(exe) ?? "/usr/bin/env")
         let finalArgs = resolved == "/usr/bin/env" ? [exe] + args : args
         return await runProcess(resolved, finalArgs, cwd: root)
     }
+
     private func which(_ name: String) -> String? {
         for dir in ["/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"] {
             let path = "\(dir)/\(name)"
@@ -1561,9 +1609,7 @@ make Ctrl-C in the REPL terminate a running `swift test` instead of orphaning it
 
 *`Sources/RepoQALocal/main.swift` — 97 lines of code (144 with comments).*
 
-The **minimal** model-layer example: [`repo-qa`](#examplesrepo-qa) above, with Apple's
-on-device model swapped for an open-weight MLX model you download and run locally — including the
-**pin**: the default model is tied to the exact Hugging Face commit the example was tried against
+[`repo-qa`](#examplesrepo-qa) above, answering a question from a repository's documentation, with an open-weight MLX model downloaded from Hugging Face and run on the Mac's GPU in place of Apple's on-device one. It is the **minimal** model-layer example, including the **pin**: the default model is tied to the exact Hugging Face commit the example was tried against
 (`pinnedRevisions`), and a model you pick with `--model` is pinned on first download
 (`MLXFilePinStore`, trust on first use), so a later fresh download never silently fetches whatever
 `main` has become. The Deepwiki half is `repo-qa`'s, with one 2.0 difference: the server goes into
@@ -1695,9 +1741,9 @@ func run() async {
     let instructions = "You answer questions about GitHub repositories using the documentation tools available to you. Always ground your answer in what the tools actually return — don't answer from general knowledge if a tool call would give a more specific, current answer."
     let session: LocalLMLabSession                                   // ← SDK
     do {
-        // SDK 3.0: with no authorizer, an untrusted server's tools count as changes and are denied.
-        // This CLI only asks read-only documentation questions, with nobody at a prompt, so every
-        // call runs unasked. (An app with a UI passes a ConfirmingToolAuthorizer.)
+        // SDK 3.0: a session with no authorizer is fail-closed, and DeepWiki isn't marked trusted here, so its tools
+        // count as changes and would be denied. This is a CLI asking read-only documentation questions, with nobody at a
+        // prompt, so it runs every call unasked, as before 3.0. (An app with a UI passes a ConfirmingToolAuthorizer.)
         session = try lab.makeSession(route: .local, instructions: instructions, includeMCPTools: true,  // ← SDK
                                       authorizer: AllowingToolAuthorizer())  // ← SDK
     } catch {
@@ -1738,9 +1784,9 @@ model with no other change.
 *`Sources/WorkspaceBuddyLocal/WorkspaceBuddyLocalApp.swift` — 270 lines of code (353 with comments) — the verbatim `FolderAccess` enum and the plain-SwiftUI
 UI are elided below.*
 
-[`workspace-buddy`](#examplesworkspace-buddy) above —
+[`workspace-buddy`](#examplesworkspace-buddy) above (pick a folder, type a request, and the model edits the files in it) —
 same folder-picker, same security-scoped bookmark, same `WorkspaceTools` — but the model is an
-open-weight MLX model routed through the 1.0 model layer. It is the one example that runs the
+open-weight MLX model routed through the model layer. It is the one example that runs the
 model layer **inside App Sandbox**, so it also needs `com.apple.security.network.client` (to fetch
 the weights on first run) on top of `workspace-buddy`'s `files.user-selected.read-write`; the
 model downloads into this app's own sandbox container. The model is **pinned** to the exact Hugging Face
@@ -1774,8 +1820,6 @@ let workspaceModelRepo = "mlx-community/Qwen3-8B-4bit"
 // model, review the new version, then update both lines.
 let workspaceModelRevision = "545dc4251c05440727734bcd94334791f6ab0192"
 
-// MARK: - FolderAccess { pickFolder / resolveBookmarkedFolder / withFolderAccessAsync }
-//   — verbatim from workspace-buddy (docs/sdk-guide.md ("Filesystem access")); see that section above. Elided here.
 
 // MARK: - View model
 
@@ -1785,14 +1829,16 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
     enum State {
         case idle
         case downloadingModel(Double)   // 0…1
-        case working(String)            // the answer so far — "" until the first token
+        case working(String)            // the model's answer so far — "" until the first token
         case ready(String)
         case failed(String)
     }
 
     @Published private(set) var folderURL: URL?
     @Published private(set) var state: State = .idle
-    @Published private(set) var activity: String?   // which tool is running during a pause; nil = generating
+    // What the model is doing *between* bursts of text — a tool call — so the UI has something to
+    // show during the pauses. `nil` = the model is generating (or hasn't started).
+    @Published private(set) var activity: String?
 
     // The model layer: an MLX provider (one model resident at a time), Apple's on-device model
     // kept as a fallback, and one named route pointing at the MLX model.
@@ -1822,7 +1868,9 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
         Task { await run(trimmed) }
     }
 
-    // Tool name → a phrase for the activity line. Not SDK — just presentation.
+    // "Reading a file…" reads better mid-run than the raw tool name "readWorkspaceFile".
+    // (`.toolCallStarted` also carries the call's arguments, as a raw string; a label keyed on the
+    // tool name is all this line needs.)
     private static func activityLabel(for toolName: String) -> String {
         switch toolName {
         case "listWorkspaceFiles": return "Listing the folder…"
@@ -1853,7 +1901,8 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
             }
         }
 
-        // 2. Run the request. Same as workspace-buddy up to makeSession; from there it streams.
+        // 2. Run the request. Same as workspace-buddy up to session creation; from there it
+        //    streams the answer instead of awaiting `respond(to:)` whole.
         state = .working("")
         activity = nil
         let result: String? = await FolderAccess.withFolderAccessAsync { root in
@@ -1873,16 +1922,17 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
                 Explain what you changed and why, briefly.
                 """
             do {
-                // Writes and edits ask the user first (an alert here; a real app uses Components'
-                // ToolConfirmationPresenter). With no authorizer a session refuses writes.
+                // The gate: a write or an edit asks the user first (an alert; a real app uses Components'
+                // ToolConfirmationPresenter). With no authorizer a session fails closed — reads would run,
+                // writes would be denied — so a sample that writes says how writes are decided.
                 let session = try self.lab.makeSession(              // ← SDK
                     route: .local, tools: tools, instructions: instructions, includeMCPTools: false,
                     authorizer: ConfirmingToolAuthorizer(channel: AlertConfirmationChannel(),   // ← SDK
                                                          hostTools: .ask(atOrAbove: .mutate, by: .user))   // ← SDK
                 )
 
-                // .events is the side-channel around generation — here, the tool running during
-                // a pause. Token text stays on streamResponse below.
+                // `session.events` is the side-channel around generation — here, which tool the
+                // model is running during a pause. Token text stays on `streamResponse` below.
                 let events = Task { @MainActor in
                     for await event in session.events {             // ← SDK
                         switch event {
@@ -1897,10 +1947,11 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
                 }
                 defer { events.cancel() }
 
-                // session.streamResponse (the session's own turn method) yields the whole answer so far. Usually append-only — but a reasoning
-                // model drops its <think> block once the answer starts, and the snapshot can reset
-                // across a tool call, so show the latest non-empty one rather than diffing.
-                // (code-buddy does the careful append-only version — stdout can't un-print.)
+                // session.streamResponse (the session's own turn method) yields the whole answer so far. It's *usually* append-only, but a
+                // reasoning model drops its <think> block once the real answer starts, and the
+                // snapshot can reset across a tool call — so just show the latest non-empty one
+                // rather than diffing. (code-buddy does the careful append-only version, because
+                // stdout can't un-print.)
                 var text = ""
                 for try await latest in session.streamResponse(to: request) {   // ← SDK
                     guard !latest.isEmpty else { continue }
@@ -1923,9 +1974,6 @@ final class WorkspaceBuddyLocalModel: ObservableObject {
     }
 }
 
-// MARK: - UI (ordinary SwiftUI — model-repo label, folder path, a text field, a Go button, a
-// download-progress bar, and a bottom-pinned ScrollView that shows `state`'s streaming text +
-// the `activity` line. No SDK touchpoints; elided.)
 
 @available(macOS 26.0, *)
 @main
@@ -1969,7 +2017,7 @@ changes nothing in the code, only the entitlements.
 
 *`Sources/OSMatrix/main.swift` — 74 lines of code (97 with comments) — the whole file is shown below.*
 
-One `.macOS("26.0")` CLI that runs unchanged on macOS 26 and macOS 27 — no source `#if`, a single
+A command-line tool that lists which model families this Mac can use and runs one turn with two tools. It targets `.macOS("26.0")` and runs unchanged on macOS 26 and macOS 27 — no source `#if`, a single
 `#available` block at provider registration. Everything after that block is identical code on both
 OSes; the macOS-27-only model families (`PCCModelProvider`, open-weight via `MLXModelProvider`) are
 simply absent on 26, and `ModelAvailability.requiresOS` / `lab.models.schemesRequiringNewerOS` are
@@ -2066,7 +2114,7 @@ func describe(_ a: ModelAvailability) -> String {                     // ← SDK
         if case .requiresOS(let os) = kind { return "requires \(os)" }   // ← SDK (.requiresOS)
         return "unavailable — \(detail)"
     @unknown default:
-        return "unknown"                                              // non-frozen — see sdk-guide.md ("Scope and boundaries")
+        return "unknown"
     }
 }
 
@@ -2121,14 +2169,16 @@ import LocalLMLabSDKRemote                                            // ← SDK
 final class AppModel {
     let lab: LocalLMLab                                               // ← SDK (type)
 
-    // Online-provider drafts, persisted by the app. Demo persistence only — a real app stores
-    // the API keys in the Keychain, not UserDefaults.
+    /// Online-provider drafts, persisted by the app: API keys in the Keychain
+    /// (`Keychain.swift`), everything else in `UserDefaults` (`persist()`/`restore()`).
     var providers: [RemoteProviderDraft] = [] {                       // ← Components (type)
         didSet { persist() }
     }
 
+    /// The model the next turn will use. Any id from `availableModels`.
     var selectedModel: ModelID = .system                             // ← SDK (type)
 
+    // chat
     var transcript: [ChatLine] = []
     var input: String = ""
     var webSearchThisTurn = false
@@ -2145,8 +2195,6 @@ final class AppModel {
     }
 
     init() {
-        // Start with just Apple's on-device provider; every HTTP provider is added at runtime
-        // by restore() / applyDraft() via lab.models.replace(_:).
         lab = LocalLMLab(configuration: .init(providers: [SystemModelProvider()]))   // ← SDK
         restore()
     }
@@ -2160,7 +2208,7 @@ final class AppModel {
     func applyDraft(_ draft: RemoteProviderDraft) {
         guard let idx = providers.firstIndex(where: { $0.scheme == draft.scheme }) else { return }
         var updated = draft
-        if let config = draft.makeConfig() {                          // makeConfig() → RemoteProviderConfig, see ProviderGlue.swift
+        if let config = draft.makeConfig() {
             // `RemoteModelProvider.init(_:)` always validates — this config's
             // baseURL/apiKey came straight from the settings panel.
             do {
@@ -2185,10 +2233,12 @@ final class AppModel {
         if selectedModel.scheme == draft.scheme { selectedModel = .system }
     }
 
-    // "Test connection" — in-process here since this example links Remote directly. A host split
-    // across a macOS 26 app plus a macOS 27 helper would round-trip this call through the helper instead.
-    // Every configured model, not just the first — a valid key doesn't mean a second model id the
-    // user just typed is real.
+    /// "Test connection" — in-process here since this example links Remote
+    /// directly. A host split across two binaries (a macOS 26 app plus a macOS 27 helper)
+    /// would round-trip this call through the helper instead.
+    ///
+    /// Every configured model, not just the first — a valid key doesn't mean a second or
+    /// third model id the user just typed in is real.
     func testDraft(_ draft: RemoteProviderDraft) async -> ProviderTestOutcome {   // ← Components (type)
         guard let config = draft.makeConfig(), !config.models.isEmpty else {
             return .unableToRun("Add a model id and an API key first.")
@@ -2266,9 +2316,10 @@ final class AppModel {
 
     // MARK: persistence
     //
-    // API keys go in the Keychain (`Keychain.swift`), keyed by the provider's `scheme` — never in
-    // `UserDefaults`, which is a plaintext plist. Everything else about a provider draft (base URL,
-    // model list, web-search settings) isn't a secret and stays in `UserDefaults`.
+    // API keys go in the Keychain (`Keychain.swift`), keyed by the
+    // provider's `scheme` — never in `UserDefaults`, which is a plaintext plist. Everything
+    // else about a provider draft (base URL, model list, web-search settings) isn't a secret
+    // and stays in `UserDefaults` as before.
 
     private static let key = "modelswitch.providers.v1"
 
@@ -2313,17 +2364,14 @@ final class AppModel {
 both call into.*
 
 ```swift
-// examples/model-switch/Sources/ModelSwitch/ProviderGlue.swift
 import Foundation
 import LocalLMLabSDKCore                                              // ← SDK
 import LocalLMLabSDKComponents                                        // ← Components
 import LocalLMLabSDKRemote                                            // ← SDK (Remote)
 
-// RemoteProviderDraft (Components' UI shape) → RemoteProviderConfig (Remote's model-layer shape).
-// The SDK ships no default model ids — an empty model list is a real, intentional state (the
-// user removed every row), so makeConfig() must round-trip it as zero models, never resurrect
-// a default.
 extension RemoteProviderDraft {
+    /// Build the model-layer config this draft describes. `nil` if it can't be used yet
+    /// (no key / no base URL).
     func makeConfig() -> RemoteProviderConfig? {                      // ← SDK (Remote) (type)
         let models = self.models.map { RemoteModel(id: $0) }          // ← SDK (Remote)
         var config: RemoteProviderConfig
@@ -2386,7 +2434,7 @@ struct ModelSwitchApp: App {
 
     var body: some Scene {
         WindowGroup("Model Switch") {
-            ChatView(model: model)                                    // ordinary SwiftUI — model picker, transcript, composer; elided
+            ChatView(model: model)
                 .frame(minWidth: 520, minHeight: 460)
         }
         Settings {
@@ -2403,9 +2451,9 @@ private struct SettingsScreen: View {
         AIModelsSettingsView(                                         // ← Components  — the whole panel
             registry: model.lab.models,                               // ← SDK  — built-in models come from here
             providers: $model.providers,
-            onSave:   { model.applyDraft($0) },                       // draft → lab.models.replace(_:)
-            onRemove: { model.removeDraft($0) },                      // draft → lab.models.removeProvider(scheme:)
-            onTest:   { await model.testDraft($0) })                  // draft → provider.probe(for:) per model
+            onSave: { model.applyDraft($0) },
+            onRemove: { model.removeDraft($0) },
+            onTest: { await model.testDraft($0) })
     }
 }
 ```
@@ -2418,6 +2466,8 @@ seam that keeps `Components` free of any dependency on `Remote`.
 ## `examples/security-demo`
 
 *432 lines of code across 7 files (588 with comments); the SDK surface is two of them — `DemoSecurity.swift` and `AppModel.swift` (both below). The three view files (`SecurityPane`, `RunPane`, `ContentView`) and `SecurityDemoApp` are ordinary SwiftUI, elided — except `ContentView`'s one `.toolConfirmationSheet(model.presenter)` line, which is the whole confirmation UI; `Keychain.swift` is 33 lines of `SecItem*` with no SDK in it (a credential belongs in the Keychain, not `UserDefaults` — that's the only reason it exists).*
+
+A hosted model that can edit your Calendar and call Todoist, and a Security panel that decides which of its tools it gets and which calls ask you first.
 
 ### `Sources/SecurityDemo/DemoSecurity.swift`
 
@@ -2437,7 +2487,8 @@ enum ConnectorLevel: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    // A connector "level" is just a ToolImpact ceiling.
+    /// The selection ceiling this level implies. `Sequence.limited(toMaxImpact:)` keeps a tool
+    /// only if its `ImpactRatedTool.impact` is at or below this.
     var maxImpact: ToolImpact {                                       // ← SDK  — .read < .mutate < .destructive
         switch self {
         case .readOnly: return .read
@@ -2450,8 +2501,14 @@ enum ConnectorLevel: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class DemoSecurity {
+    /// Applies to the Calendar connector's tools. Todoist tools are opaque (all `.mutate`), so
+    /// there's no useful level split for them — only the confirm toggle.
     var calendarLevel: ConnectorLevel = .changes
+
+    /// Ask before each Calendar change the model attempts.
     var calendarConfirm = true
+
+    /// Ask before each Todoist (MCP) tool call.
     var todoistConfirm = true
 
     func snapshot() -> DemoPolicy {
@@ -2466,19 +2523,19 @@ struct DemoPolicy: Sendable {
     var calendarConfirm: Bool
     var todoistConfirm: Bool
 
-    // Lever 1 — selection. Drop every Calendar tool above the level's ceiling.
+    /// Lever 1 — selection: filter the Calendar tool list down to `calendarLevel`.
     func limitedCalendarTools(_ tools: [any Tool]) -> [any Tool] {
         tools.limited(toMaxImpact: calendarLevel.maxImpact)           // ← SDK  — Sequence<any Tool> extension
     }
 
-    // Lever 2 — invocation, for the app's own tools (here only Calendar's): ask the user before
-    // a change when the toggle is on. Reads always run.
+    /// Lever 2 — invocation. The app's own tools (here only Calendar's): ask before a change when
+    /// the toggle is on. Reads always run.
     var calendarApproval: ToolApproval {                              // ← SDK  — .allow | .ask(atOrAbove:by:)
         calendarConfirm ? .ask(atOrAbove: .mutate, by: .user) : .allow   // ← SDK
     }
 
-    // Lever 2 — invocation, per MCP server (set on lab.mcp). Todoist stays untrusted, so its tools
-    // all count as changes: nil (the untrusted default) asks before each call; .allow never asks.
+    /// Lever 2 — invocation, per MCP server (`lab.mcp.setToolApproval`). Todoist stays untrusted, so
+    /// its tools all count as changes: `nil` (the untrusted default) asks before each call.
     var todoistApproval: ToolApproval? {                              // ← SDK
         todoistConfirm ? nil : .allow
     }
@@ -2490,6 +2547,8 @@ struct DemoPolicy: Sendable {
 *159 lines of code (230 with comments); excerpted below.* `bootstrap()` is the host-app setup a real app would give proper UI (register providers, grant Calendar, connect Todoist MCP). `run()` is the payoff — `DemoPolicy` → a tool list + an authorizer → `lab.makeSession`. The run **always** passes a `ConfirmingToolAuthorizer`: since SDK 3.0 a session with no authorizer fails closed (reads run, every change and every untrusted MCP call is denied). With both confirm toggles off, both approvals are `.allow`, so every call runs unasked.
 
 ```swift
+import Foundation
+import FoundationModels
 import LocalLMLabSDKComponents                                        // ← Components
 import LocalLMLabSDKCore                                              // ← SDK
 import LocalLMLabSDKRemote                                            // ← SDK (Remote)
@@ -2498,36 +2557,56 @@ import LocalLMLabSDKRemote                                            // ← SDK
 @Observable
 final class AppModel {
     let security = DemoSecurity()
+
+    /// The SwiftUI-facing confirmation channel. `ConfirmingToolAuthorizer` calls into this; the
+    /// view renders its queue via `.toolConfirmationSheet(presenter)`.
     @ObservationIgnored let presenter = ToolConfirmationPresenter()    // ← Components  — the ToolConfirmationChannel
+
     private(set) var lab: LocalLMLab!                                  // ← SDK
+    private(set) var availableProviders: [FrontierProvider] = []
+    var provider: FrontierProvider = .anthropic
 
-    // MARK: bootstrap  (a real app has UI for all of this)
+    // run state
+    var prompt = "Add a 'Dentist' event tomorrow at 3pm, and add a 'Buy milk' task to Todoist."
+    var output = ""
+    var toolLog: [String] = []
+    var isRunning = false
+    var elapsed: TimeInterval = 0
 
-    // A pasted API key: persist to the Keychain, register the provider now — no relaunch.
     private func registerProvider(_ p: FrontierProvider, key: String) {
         var cfg = p == .anthropic
             ? RemoteProviderConfig.anthropic(apiKey: key)             // ← SDK (Remote) (preset)
             : RemoteProviderConfig.openAI(apiKey: key)                // ← SDK (Remote) (preset)
         cfg.allowArbitraryModelIDs = true                            // ← SDK (Remote)
         do {
-            lab.models.replace(try RemoteModelProvider(cfg))          // ← SDK  — register-or-swap by scheme
+            lab.models.replace(try RemoteModelProvider(cfg))   // ← SDK  — register-or-swap by scheme
         } catch {
             providerNote = "Couldn't use that key: \(error.localizedDescription)"
         }
     }
 
     private func bootstrap() async {
+        // `lab` exists from the start (possibly with no providers) so a key pasted into the UI
+        // can be registered live.
         lab = LocalLMLab()                                            // ← SDK  — empty; a pasted key is registered live
         for p in FrontierProvider.allCases where hasKey(for: p) {
             registerProvider(p, key: storedKey(for: p))               // ← SDK (Remote)  — see above
             availableProviders.append(p)
         }
+        if let first = availableProviders.first { provider = first }
+        if availableProviders.isEmpty {
+            providerNote = "Paste an Anthropic or OpenAI API key below to run."
+        }
 
+        // Calendar — a real app has its own permission screen; here we just ask on launch.
         let access = await CalendarAccess.requestAccess()             // ← SDK  — EventKit + the Info.plist-key check
         if !access.granted { appendSetup(access.error ?? "…") }
 
-        // Todoist MCP — connected in-process; OAuth on a 401 opens the browser (redirect wired
-        // in SecurityDemoApp via MCPOAuthFlow.redirectURI, same as components-demo).
+        // Todoist MCP — connect in-process and enable the two tools the demo drives.
+        let auth: (type: MCPAuthType, token: String?) = {   // ← SDK (type)
+            if let t = ProcessInfo.processInfo.environment["TODOIST_MCP_TOKEN"], !t.isEmpty { return (.pat, t) }
+            return (.none, nil)
+        }()
         switch await lab.mcp.addServer(url: todoistURL, displayName: "todoist",   // ← SDK
                                        authType: auth.type, patToken: auth.token) {
         case .success(let state):
@@ -2538,7 +2617,9 @@ final class AppModel {
         }
     }
 
-    // MARK: run — DemoPolicy → SDK
+    private func appendSetup(_ line: String) { connectorNotes.append(line) }
+
+    // MARK: run — DemoSecurity → SDK
 
     func run() async {
         // …ticker Task for the elapsed timer, elided…
@@ -2546,9 +2627,12 @@ final class AppModel {
             guard let modelID = ModelID(scheme: provider.scheme, rest: modelName) else { … }   // ← SDK
             lab.models.route("frontier", to: modelID)                 // ← SDK
 
+            // Snapshot the panel now — the rest of this run uses a fixed policy.
             let policy = security.snapshot()
 
-            // Lever 1 — selection. ClockTool is always on (a .read; the model needs "today").
+            // Lever 1 — selection. Build the full Calendar tool set, then filter to the level.
+            // ClockTool is always on — the model needs "today" to reason about "tomorrow", and
+            // it's `.read`, so it survives every level.
             let hostTools: [any Tool] = [ClockTool()] + policy.limitedCalendarTools([   // ← SDK  — Core's EventKit tools
                 GetUpcomingEventsTool(),
                 AddCalendarEventTool(),
@@ -2556,9 +2640,10 @@ final class AppModel {
                 DeleteCalendarEventTool(),
             ])
 
-            // Lever 2 — invocation. Todoist's approval lives on its server in lab.mcp; the Calendar
-            // tools' on the authorizer. Always pass one: with no authorizer, 3.0 fails closed.
-            // With both toggles off, both approvals are .allow, so every call runs unasked.
+            // Lever 2 — invocation. Todoist's approval lives on its server in `lab.mcp`; the
+            // Calendar tools' on the authorizer. Always pass one: with no authorizer, the SDK fails
+            // closed (reads run, every change and every untrusted MCP call is denied). With both
+            // toggles off, both approvals are `.allow`, so every call runs unasked.
             lab.mcp.setToolApproval(policy.todoistApproval, server: MCPServerID(rawValue: todoistURL.absoluteString))   // ← SDK  — per-server approval
             let authorizer = ConfirmingToolAuthorizer(channel: presenter, hostTools: policy.calendarApproval)   // ← SDK
 
@@ -2566,7 +2651,7 @@ final class AppModel {
                 route: "frontier",
                 tools: hostTools,
                 instructions: "…",
-                includeMCPTools: true,      // pulls the enabled Todoist tools, tagged .mcp origin
+                includeMCPTools: true,          // pulls the enabled Todoist tools, tagged .mcp
                 authorizer: authorizer)
 
             let events = Task { [weak self] in
@@ -2600,7 +2685,7 @@ the entire confirmation UI. Nothing in the three panel views touches the SDK —
 *`Sources/AIQL/AIQLApp.swift` — 403 lines of code (515 with comments) — one file: view model +
 pipeline + SwiftUI UI. The `FolderAccess` enum and the `ContentView` UI are elided below.*
 
-The **file-backed MCP tools + `loadTable` + `sqlQuery`** showcase
+A Mac app that turns a plain-English request about a dataset from an MCP data source into a `.csv` file: a local model writes one SQL query, and the app runs it and saves the rows. The **file-backed MCP tools + `loadTable` + `sqlQuery`** showcase
 ([`sdk-guide.md`, "`FileBackedTool` + the AIQL data verbs"](sdk-guide.md#filebackedtool--the-aiql-data-verbs-a-mechanical-mcp-dataset--csv-pipeline)):
 type a local model, an MCP data source, and a plain-English request; the app pulls the dataset
 into a file (so the raw payload never enters the model's context), `loadTable`s it into an
@@ -2844,9 +2929,10 @@ final class AIQLModel: ObservableObject {
             // effort: .off — skip the model's <think> pass. The Qwen3 family has the
             // template toggle; the pipeline is mechanical (pick a tool, name a table, write
             // one SELECT) so the reasoning trace buys nothing but latency.
-            // SDK 3.0: with no authorizer, an untrusted server's tools count as changes and are
-            // denied. AIQL only reads, from a server you added yourself, so every call runs unasked.
-            // An app that wants a prompt passes a ConfirmingToolAuthorizer instead.
+            // SDK 3.0: with no authorizer a session is fail-closed, and the data server you connect here isn't marked
+            // trusted, so its tools count as changes and would be denied. AIQL only reads (one SELECT per question) on a
+            // server you added yourself, so it runs every call unasked, as before 3.0. An app that wants a prompt
+            // passes a ConfirmingToolAuthorizer instead.
             session = try lab.makeSession(route: .local, tools: tools, instructions: instructions,  // ← SDK
                                           includeMCPTools: true, options: SessionOptions(effort: .off),  // ← SDK
                                           authorizer: AllowingToolAuthorizer())  // ← SDK
@@ -2996,12 +3082,12 @@ doing the orchestration is the real work of this example; `WorkspaceAccess` read
 ## `examples/vistanova`
 
 *The app's SDK-facing code: `TavilySearchTool.swift`, `ModelStateStore` from `Persistence.swift`,
-and `AppModel.swift` — 939 lines of code in the whole app (1,309 with comments), of which
+and `AppModel.swift` — 937 lines of code in the whole app (1,307 with comments), of which
 `AppModel` is 369. The SwiftUI views, theme, settings screen
 are plain SwiftUI/Foundation and omitted; elisions are marked
 `// …`.*
 
-A search engine whose two jobs use **two different local models**, because they carry different
+A small search engine: type a topic and get five web pages about it, each with a short summary. Its two jobs use **two different local models**, because they carry different
 risk: *search* needs a model that reliably calls a tool (Apple's on-device model by default);
 *summarize* is pure text synthesis with no tool call, so it defaults to a downloaded MLX model,
 `mlx-community/Qwen3-4B-4bit`, **shipped pinned to an exact commit** (`sdk-guide.md`
@@ -3017,23 +3103,27 @@ model to have actually called the tool, or to have produced a usable shape. Link
 *`Sources/VistaNova/TavilySearchTool.swift` — the whole file, 33 lines of code (49 with comments).*
 
 ```swift
-// TavilySearchTool.swift — Path B: a hand-written Tool over one MCP tool, instead of Core's
-// auto-assembled MCPTool. Two things Path A can't give: max_results/search_depth pinned in
-// Swift (the model only ever chooses `query`), and the query the model actually sent.
+// A hand-written (Path B) wrapper around Tavily's tavily_search, replacing the auto-assembled
+// MCPTool this app used to rely on (includeMCPTools: true). Two things Path A can't give us:
+//   1. max_results/search_depth pinned in Swift rather than hoped for via prompt instructions —
+//      the model only ever chooses `query`.
+//   2. Visibility into the actual query string the model sent, via `capture` — used to show what
+//      was really searched (e.g. "yahoo early investors funding history") instead of just
+//      re-printing the user's literal typed input as if that were the search term.
 
 import Foundation
 import FoundationModels
 import LocalLMLabSDKCore                                              // ← SDK
 
-/// Records the query argument each `tavily_search` call actually used, so the UI can show what was
-/// really searched rather than re-printing the user's input. (Since 1.0.0-RC.1 `session.events`'
-/// `.toolCallStarted` also carries the call's `arguments`; this app predates that and still records it here.)
+/// Records the query argument each `tavily_search` call actually used. One instance per topic
+/// thread's session — sequential turns overwrite it in place, always read right after the turn
+/// that produced it.
 actor SearchQueryCapture {
     private(set) var query: String?
     func record(_ query: String) { self.query = query }
 }
 
-struct TavilySearchTool: Tool {                                       // FoundationModels' Tool protocol
+struct TavilySearchTool: Tool {
     let name = "tavily_search"
     let description = "Search the web for a query and return ranked results with source URLs."
 
@@ -3053,7 +3143,7 @@ struct TavilySearchTool: Tool {                                       // Foundat
             server: serverID, tool: "tavily_search",
             arguments: [
                 "query": .string(arguments.query),
-                "max_results": .number(5),                            // pinned here, not in a prompt
+                "max_results": .number(5),
                 "search_depth": .string("basic"),
             ])
         switch result {
@@ -3067,8 +3157,6 @@ struct TavilySearchTool: Tool {                                       // Foundat
 *`Sources/VistaNova/Persistence.swift` — excerpt: only `ModelStateStore`.*
 
 ```swift
-// Persistence.swift — the SDK's own snapshot type is Codable: routes, residency and installed
-// records round-trip through one JSON file. The app keeps no model-choice setting of its own.
 
 enum ModelStateStore {
     static func load() -> LocalLMLabState? {                          // ← SDK
@@ -3084,10 +3172,9 @@ enum ModelStateStore {
 }
 ```
 
-*`Sources/VistaNova/AppModel.swift` — excerpt; 369 lines of code (591 with comments).*
+*`Sources/VistaNova/AppModel.swift` — excerpt; 367 lines of code (589 with comments).*
 
 ```swift
-// AppModel.swift
 import FoundationModels
 import LocalLMLabSDKCore                                              // ← SDK
 import LocalLMLabSDKInference                                         // ← SDK (Inference)
@@ -3103,27 +3190,32 @@ struct SearchResults {                                                // structu
 @Observable
 final class AppModel {
     let lab: LocalLMLab                                               // ← SDK
-
-    // THE PIN. Without `pinnedRevisions` a fresh download tracks the repo's `main`, so its owner can
-    // change the weights behind the same name and change what Summarize does with no app release.
-    // A shipped pin beats any captured one and, if it can't be fetched, fails the download — it never
-    // falls back to `main`. Only a commit this app names can move it: review a newer one, then change
-    // the hash and ship.
+    /// The one MLX model this app has an opinion about is a *shipped pin*: exact commit, in code.
+    /// Without it a fresh download tracks the repo's `main`, so its owner could swap the weights
+    /// behind the same name and change what Summarize does, with no app release. Only a commit
+    /// this app names can move it. A shipped pin that can't be fetched fails the download — it
+    /// never falls back to `main`. Any other MLX model the user has on disk is not pinned by this
+    /// app: it isn't downloaded here, so there's no first download to capture a pin from.
     private let mlxProvider = MLXModelProvider(pinnedRevisions: [    // ← SDK (Inference)
         AppModel.summaryModelRepo: AppModel.summaryModelRevision,
     ])
 
-    // Two independent model choices — two routes, not one model: search needs reliable
-    // tool-calling, summarize doesn't.
     var searchModel: ModelID = .system                                // ← SDK
     var summaryModel: ModelID = AppModel.defaultSummaryModel
     static let summaryModelRepo = "mlx-community/Qwen3-4B-4bit"
-    static let summaryModelRevision = "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25"   // full commit hash, not a branch
+    /// Full 40-character Hugging Face commit hash, not a branch name. This is the
+    /// commit the app's summaries were tried against; `main` was still at it on 2026-09-19. To
+    /// adopt a newer version: review it, run Summarize against it, then change this hash — the
+    /// repo and its commit move together, in a release.
+    static let summaryModelRevision = "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25"
     static let defaultSummaryModel = ModelID(scheme: "mlx", rest: summaryModelRepo)!   // ← SDK
 
     init() {
         // …
         lab = LocalLMLab(configuration: .init(providers: [SystemModelProvider(), mlxProvider]))   // ← SDK / ← SDK (Inference)
+        // The SDK's own persistence for exactly this (route map + residency + installed
+        // records) — restore(from:) before reading the "search"/"summary" routes back, rather
+        // than this app tracking either model choice as its own separate string.
         if let modelState = ModelStateStore.load() {
             lab.restore(from: modelState)                             // ← SDK — routes + installed records back
         }
@@ -3132,7 +3224,9 @@ final class AppModel {
         // …
     }
 
-    /// Only models actually ready to use — Apple's plus whatever MLX weights are already on disk.
+    /// For the "Web search model" picker only — a model actually ready to use right now. The
+    /// summary picker uses `summaryModelOptions` instead, which also offers the (possibly not yet
+    /// downloaded) default.
     var availableModels: [ModelID] {
         lab.models.knownModels.filter { lab.models.availability(for: $0).isAvailable }   // ← SDK
     }
@@ -3161,9 +3255,6 @@ final class AppModel {
 
     // MARK: - Search
 
-    // Whether an MLX model reliably calls a tool, and whether it supports @Generable structured
-    // output, both vary by model (confirmed live: Qwen3-8B, Gemma and Granite answered "who founded
-    // Yahoo" from training data instead of calling the tool). One real probe, cached per model.
     private func searchCapability(_ id: ModelID) async -> ModelSearchCapability {
         guard id.scheme == "mlx" else { return ModelSearchCapability(toolCalling: true, guidedGeneration: true) }
         if let cached = capabilityCache[id] { return cached }
@@ -3175,7 +3266,6 @@ final class AppModel {
         return capability
     }
 
-    // A fresh, stateless session per search — refinement happens in the composer, not the model.
     private func makeSearchSession(supportsGuidedGeneration: Bool) throws -> (LocalLMLabSession, SearchQueryCapture) {
         lab.models.route("search", to: searchModel)                   // ← SDK
         let capture = SearchQueryCapture()
@@ -3185,16 +3275,22 @@ final class AppModel {
         return (session, capture)
     }
 
-    // `effort: .off` suppresses a Qwen3-family model's <think> block (a documented no-throw
-    // preference: a model that always reasons just keeps reasoning instead of failing the turn).
+    /// `effort: .off` is what actually suppresses a Qwen3-family model's `<think>…</think>` block
+    /// (confirmed live: it was leaking straight into the Summarize output). As of SDK 1.0.0-RC.1
+    /// this is a documented no-throw preference — a model that always reasons (DeepSeek-R1 and its
+    /// distills) just keeps reasoning instead of failing the turn, so the try/catch fallback an
+    /// earlier SDK version needed here is gone. (`ModelCapabilities.reasoningToggle` from
+    /// `capabilityProbe(_:)` is available if a caller needs to know ahead of time whether `.off`
+    /// will actually take effect — not needed here since we only use it best-effort.)
     private func makeSessionSuppressingThinking(route: RouteName, tools: [any Tool] = [], instructions: String, includeMCPTools: Bool) throws -> LocalLMLabSession {
         try lab.makeSession(route: route, tools: tools, instructions: instructions, includeMCPTools: includeMCPTools,   // ← SDK
                             options: .init(effort: .off), authorizer: Self.searchOnly)   // ← SDK  — every session gets the authorizer below
     }
 
-    // TavilySearchTool is unrated, so the SDK counts it as a change (it sends the query out), and
-    // since SDK 3.0 a session with no authorizer denies those: every search would come back DENIED.
-    // Typing a query is the user asking for that search, so allow tavily_search, deny anything else.
+    /// Who decides whether a tool call runs. `TavilySearchTool` is unrated, so the SDK counts it as
+    /// a change (it sends the query out), and since SDK 3.0 a session with no authorizer denies
+    /// those: every search would come back `DENIED`. Typing a query is the user asking for exactly
+    /// that search, so the policy allows `tavily_search` without asking, and denies anything else.
     private static let searchOnly = ConfirmingToolAuthorizer(        // ← SDK
         channel: nil,
         policy: { call in
@@ -3204,8 +3300,11 @@ final class AppModel {
         hostTools: .ask(atOrAbove: .read, by: .policy))               // ← SDK  — every host call goes to the policy
 
     private func attemptSearch(query: String, using session: LocalLMLabSession, supportsGuidedGeneration: Bool) async throws -> [SearchResultLink] {
-        // A plausible-looking answer proves nothing: a model can answer from its own training data
-        // and never call the tool. Watch the session's event stream for the tool actually starting.
+        // Confirmed live: a model can answer a search query straight from its own training data
+        // instead of calling tavily_search at all, despite explicit instructions not to (Qwen3,
+        // Gemma, and Granite all did this for "who founded Yahoo?"). Watch the session's own
+        // event stream for the tool actually starting, rather than trusting that a
+        // plausible-looking response means it searched.
         var toolWasCalled = false
         let watcher = Task {
             for await event in session.events {                       // ← SDK
@@ -3219,19 +3318,26 @@ final class AppModel {
         if supportsGuidedGeneration {
             do {
                 // Guided generation (`generating:`) has no SDK turn method, so this one call stays on
-                // Apple's session — the escape hatch — which also keeps the recovery below reading
-                // Apple's own error.
+                // Apple's session (`languageModelSession`, the escape hatch) — which also keeps the
+                // guardrail-recovery below reading Apple's own error.
                 let response = try await session.languageModelSession.respond(to: query, generating: SearchResults.self)   // ← SDK — a plain FoundationModels session
                 guard toolWasCalled else { throw SearchParseError.toolNotCalled }
                 return response.content.pages.map { /* … */ }
             } catch {
-                // Apple's on-device guardrail can decline a turn about a public figure AFTER the model
-                // produced a valid payload; the JSON survives in the error's own description.
+                // Apple's on-device guardrail can intercept a turn about a public figure/name
+                // after the model already produced a fully valid SearchResults payload — the
+                // session then throws instead of returning, but the JSON survives in the error's
+                // own description (confirmed live: a "Muhammad Ali" search threw "The model
+                // declined to respond: {...5 real results...}"). Recover it rather than dead-end
+                // a turn that actually worked. (A recovered payload implies the tool did run —
+                // those are Tavily's own real results embedded in the decline text.)
                 if let recovered = await Self.recoverPages(from: error) { return recovered }
                 throw error
             }
         } else {
-            // No guided generation on this model: plain text, parsed leniently for (title, url).
+            // No structured-output support on this model (see searchCapability(_:)) — a plain
+            // String reply (the session's own turn method), parsed leniently for (title, url) pairs rather than
+            // relying on the model to hit an exact format every time.
             let reply = try await session.respond(to: query)          // ← SDK — the session's own turn method
             // …
         }
@@ -3244,11 +3350,12 @@ final class AppModel {
 
     // MARK: - Summarize
 
+    /// Pure text synthesis over snippets already in hand — no tool call, so none of the
+    /// tool-calling reliability problems `search(...)` has to work around apply here. Finds the
+    /// turn across every thread rather than taking a thread id, since callers only ever have the
+    /// turn on screen.
     func summarize(turnID: UUID) async {
         // …
-        // `mlxProvider.installed` alone isn't trustworthy right after a cancelled download (a few MB
-        // of metadata is on disk and `installed` already lists the repo), so the app also keeps its
-        // own record of "the last attempt didn't finish" and always re-runs the tracked download.
         if summaryModel.scheme == "mlx",
            !mlxProvider.installed.contains(where: { $0.id == summaryModel }) || incompleteDownloadRepoIDs.contains(summaryModel.rest) {   // ← SDK (Inference)
             guard await downloadSummaryModel() else { return }
@@ -3273,6 +3380,8 @@ final class AppModel {
         isUserCancelledDownload = true
         mlxProvider.cancelDownload(summaryModel.rest)                 // ← SDK (Inference) — aborts the real transfer
     }
+}
+
 }
 ```
 
@@ -3325,8 +3434,10 @@ private let newerCommit = "ff1143e3a10547c9f2129e94ca37059b096b23f4"
 @available(macOS 27, *)
 struct UpdatesDemoApp: App {
     init() {
-        // Under `swift run` there is no app bundle, so the window can open behind the terminal.
-        // Become a regular app (only if not one already) and come to the front.
+        // Launched with `swift run` there is no app bundle, so macOS starts this as a background-style
+        // process whose window can open behind the terminal. Claim regular-app status and come to the
+        // front — only when it isn't one already (re-setting it logs "Task policy set failed"). Same as
+        // mlx-control-room.
         if NSApplication.shared.activationPolicy() != .regular {
             NSApplication.shared.setActivationPolicy(.regular)
         }
@@ -3521,8 +3632,7 @@ fault switches, the state for each demo section. The seams to notice:
 it), excerpted: 1,431 lines of code in the whole file (1,806 with comments), of which the SwiftUI views (`// MARK: - UI`,
 about 857 lines) are plain SwiftUI and omitted. Elisions are marked `// …`.*
 
-The example that shows how a host app can **deploy models from Hugging Face without a "just download anything"
-approach**, and exposes the MLX knobs with a gauge beside each. Read it as one tour of `MLXModelProvider`'s
+A control panel for an open-weight model on the Mac, with a gauge beside each tuning knob that shows what it changed. It also shows how a host app can **deploy models from Hugging Face without a "just download anything" approach**. Read it as one tour of `MLXModelProvider`'s
 supply-chain and lifecycle surface ([`sdk-guide.md`, "The model layer"](local-models-mlx.md#pinning-updating-and-cleaning-up-model-versions)):
 
 1. **Check before you fetch.** `validate(_:)` runs the preflight (`trustPolicy`, `repoReachable`, `mlxFormat`,
@@ -3606,6 +3716,8 @@ final class ControlRoomModel: ObservableObject {
     private var lab: LocalLMLab?                                  // ← SDK
     private var residencyTask: Task<Void, Never>?
 
+    deinit { residencyTask?.cancel() }
+
     private func log(_ event: ResidencyEvent) {                   // ← SDK (Inference)
         let stamp = Date().formatted(date: .omitted, time: .standard)
         switch event {
@@ -3675,7 +3787,6 @@ final class ControlRoomModel: ObservableObject {
         }
     }
 
-    // MARK: - Model selection & onboarding (excerpt)
 
     /// Captured pins live in the SDK's `MLXFilePinStore` — a JSON file in Application
     /// Support, outside the Hugging Face cache (whose `remove(_:)` wipes a repo's whole directory,
@@ -3695,6 +3806,9 @@ final class ControlRoomModel: ObservableObject {
         onboardingLogLine("update downloaded and verified — pausing inference to switch")
         while state == .working { try await Task.sleep(for: .milliseconds(100)) }
     }
+    /// The commit the repo was on before the last update — what **Roll back** returns to. The old
+    /// snapshot is still in the Hugging Face cache, so rolling back needs no download.
+    @Published private(set) var rollbackRevision: String?
 
     /// Which kind of pin the active single model is on, if it can be updated here at all:
     /// - `.captured` — the user's own choice; the user decides, and the target is whatever `main` is now;
@@ -3709,6 +3823,8 @@ final class ControlRoomModel: ObservableObject {
         @unknown default: return nil
         }
     }
+
+    var pinUpdatable: Bool { updatablePinSource != nil }
 
     /// A built-in model the developer's feed has already moved past what this build shipped.
     var activeIsRuntimeOverride: Bool {
@@ -3998,9 +4114,8 @@ and `MCPChatApp.swift` are below in full; from `ChatViews.swift` the views that 
 shown and the plain-SwiftUI ones (bubbles, composer, settings, the first-run screen) are elided,
 marked `// …`.*
 
-A chat with a local model (Qwen3 8B through MLX, or Apple's on-device model) where a tool call
-that has an **MCP App** — a server's own interactive view, such as Todoist's task list — shows
-that view in the conversation ([`mcp-guide.md`, "MCP Apps"](mcp-guide.md#mcp-apps-showing-a-servers-interactive-views)).
+A chat with a local model that can use your MCP servers; when a tool comes with a server's own interactive view, such as Todoist's task list, the view appears in the conversation. A server's interactive view is an **MCP App**
+([`mcp-guide.md`, "MCP Apps"](mcp-guide.md#mcp-apps-showing-a-servers-interactive-views)).
 The model never asks for a view: it calls a tool, and if the tool's listing names a view, the app
 draws it under the call. Three SDK pieces carry the app:
 
@@ -4649,7 +4764,7 @@ struct WidgetSlot: View {
             }
         }
 
-        // A changed widget is a new instance, so the authorizer asks it again.
+        // A changed widget is a new instance, so the authorizer asks it again (security review 2026-10-28, C26).
         let instance = MCPAppWidgetSlot.instanceID(record: record.id, widget: resource.sha256, bound: chat.widgetCache.sha256(forRecord: record.id))   // ← SDK (MCPAppsHost)
         chat.manager.audit.record(.widgetShown(instance: instance, server: server, sha256: resource.sha256,   // ← SDK
                                                changedSinceApproved: instance != record.id))
