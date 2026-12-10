@@ -15,7 +15,7 @@
 > original 15-round rig below.)
 
 > **Added in 3.1.** Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary Bonsai 2.5 and LFM3 were tested
-> against SDK 3.1 rather than in the run below, and the first four are on the prompt cache's verified list
+> against SDK 3.1 rather than in the run below, and all five, with LFM2.5, are on the prompt cache's verified list
 > ([the SDK guide](sdk-guide.md#what-is-new-in-31)). Results for newer models go on the
 > [current list](https://thisbrain.ai/locallm/mlx-models.html), not here.
 

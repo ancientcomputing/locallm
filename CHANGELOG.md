@@ -34,10 +34,10 @@ parameter; no declaration was removed.
 ### Models
 
 - **Prompt cache verified on more families:** Gemma 4 (all sizes, with its sliding-window layers), Qwen4 35B-A3B,
-  Inkling 2 Mini and Ternary Bonsai 2.5, on top of 3.0's. Qwen4 35B-A3B and Inkling 2 Mini are new architectures.
-  LFM3's tool calls and thinking are now read; its cache takes the one-time self-test. The 3.1 release checks ran on
-  one checkpoint per family (Qwen3.8, Gemma 4, Nemotron 3.5, Inkling 2, Ternary Bonsai, Qwen4), and the
-  prompt-injection run on six models.
+  Inkling 2 Mini, Ternary Bonsai 2.5, LFM3 and LFM2.5 (`lfm2_moe`), on top of 3.0's. Qwen4 35B-A3B and Inkling 2 Mini are new
+  architectures. LFM3's tool calls and thinking are now read. The 3.1 release checks ran on
+  one checkpoint per family (Qwen3.8, Gemma 4, Nemotron 3.5, Inkling 2, Ternary Bonsai, Qwen4, and LFM3 1.7B and
+  LFM2.5 24B-A2B), and the prompt-injection run on eight models.
 - **Sliding-window layers** are supported (Gemma 4), saved and restored by the prompt cache.
 - `mlx-swift-lm` is pinned at `f61b77e`.
 
@@ -136,7 +136,7 @@ parameter; no declaration was removed.
 ```
 LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       67f7124442a0bf209f7a5c04c234cd5abac66072472be2b96c701323934b8d5b
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
-LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  71d667319b32549adee43ea6d6432eba6a0bdc7ff8b00118afd086173bb04085
+LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
 ```
 

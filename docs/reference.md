@@ -999,7 +999,8 @@ struct MLXPromptCache: Sendable, Equatable {
                                            // revision is known (pinned, or one downloaded snapshot)
     static let verifiedModelTypes: Set<String>   // config.json model_types checked live: qwen3_5, qwen3, qwen3_moe,
                                                  // llama, nemotron_h, nemotron_h_puzzle; 3.1 adds gemma4, gemma4_text,
-                                                 // gemma4_unified, inkling2_loop, prism_hadamard_qwen35, qwen4_moe
+                                                 // gemma4_unified, inkling2_loop, prism_hadamard_qwen35, qwen4_moe,
+                                                 // lfm3, lfm2_moe
     static let defaultBudgetFraction: Double     // 0.25 of the GPU limit, capped at half the headroom the weights leave
 }
 enum MLXPromptCacheStorage: Sendable, Equatable {

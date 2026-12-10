@@ -31,8 +31,8 @@ lists every API addition.
 
 - **Newer open-weight models.** Gemma 4 (E4B, 12B, 26B-A4B and 31B, including its sliding-window layers), Qwen4
   35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5 run on the Mac and join the families the prompt cache is verified on,
-  so it is on for them straight away: [The prompt cache](#the-prompt-cache-30). LFM3 runs too, with its tool calls and
-  thinking read; the cache checks it with the usual one-time self-test.
+  so it is on for them straight away: [The prompt cache](#the-prompt-cache-30). So are LFM3, whose tool calls and
+  thinking are now read, and LFM2.5.
 - **Steadier tool calls on local models.** A tool call is kept in the shape the model's chat template asks for, so a
   model that sometimes garbled the opening of a call (Qwen4 after a long chat) no longer fails the turn:
   [Running MLX models](local-models-mlx.md).
@@ -638,7 +638,7 @@ instead of 15.
 
 - **On by default** for local (MLX) models, memory only, within a budget sized to the Mac (about 14 GB on a 64 GB
   Mac, about 3 GB on a 24 GB one). Verified families (Qwen3.5/3.8, Qwen3, Qwen3 MoE, Llama, Nemotron 3.5, and since 3.1
-  Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds, once per model version per Mac), and a
+  Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary Bonsai 2.5, LFM3 and LFM2.5) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds, once per model version per Mac), and a
   model whose memory can't be saved and rewound is reported as not supported and runs normally.
 - **It doesn't change answer quality.** A restore is bit-identical to a fresh read. Against a cache-off run, wording
   can differ slightly by rounding.
