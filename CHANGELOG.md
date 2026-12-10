@@ -90,6 +90,10 @@ parameter; no declaration was removed.
 - **Content framing.** `ContentFrame.wrap` takes `toolNotes:`; `ContentFrame.plain(_:)` and `withoutNoteSeparator(_:)`.
 - **Workspace files.** `WorkspaceAccess.lineCount`, `readFileTail` and `editFileMatching`; `search` takes `countOnly:`
   (`WorkspaceAccess.FileCount`).
+- **Fixed: a PDF page of ordinary text keeps its text layer.** The Documents plug-in's check for a table counted
+  commas, periods and hyphens as lines of their own, so a page of plain prose looked like a table and was read by text
+  recognition instead of from its text, which can misread figures ("16 GB" as "6 GB"). Marks much shorter than the
+  page's usual letters are now left out of the check; tables, slide columns and scanned pages are read as before.
 
 ### Long chats and generation
 
@@ -134,7 +138,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       67f7124442a0bf209f7a5c04c234cd5abac66072472be2b96c701323934b8d5b
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       d4adb05c315137c73f16e4d0111a7e219211ab4ee27eed77025024e9a812d4f3
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
