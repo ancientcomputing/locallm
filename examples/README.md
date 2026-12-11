@@ -181,7 +181,7 @@ let knownSDKReleases: [String: SDKRelease] = [
     "3.0.0-GA": SDKRelease(url: "…/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip",
                            checksum: "2b286cfe…"),
     "3.1.0-RC": SDKRelease(url: "…/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
-                           checksum: "d4adb05c…"),
+                           checksum: "1a34ba3d…"),
 ]
 ```
 
@@ -193,7 +193,7 @@ distinct `.xcframework.zip.sha256`; don't reuse Core's for another module):
 
 ```bash
 curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip.sha256
-# → d4adb05c315137c73f16e4d0111a7e219211ab4ee27eed77025024e9a812d4f3
+# → 1a34ba3d6be29805a2f710d628148fb11fb86f4a6832d4271bc5ea6b3dade65b
 curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip.sha256
 # → 89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 ```

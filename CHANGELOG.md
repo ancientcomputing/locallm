@@ -94,6 +94,14 @@ parameter; no declaration was removed.
   commas, periods and hyphens as lines of their own, so a page of plain prose looked like a table and was read by text
   recognition instead of from its text, which can misread figures ("16 GB" as "6 GB"). Marks much shorter than the
   page's usual letters are now left out of the check; tables, slide columns and scanned pages are read as before.
+- **Fixed: `writeDocument` follows a `workspace` argument.** A model that named the workspace as the Files tools take
+  it (`workspace: "fiction"`) had it dropped, and the document went to the chat's folder. The workspace now leads the
+  path. In a chat with workspaces, a path whose first folder is neither a workspace, the scratch folder nor a folder
+  already in the chat's folder is refused, and the refusal names the workspaces. What the model is told about the
+  tool is unchanged.
+- **Fixed: a turn's file cards.** `ChatController` shows a card for each file the turn wrote directly in the chat's
+  folder, and never for a folder (a backup folder showed as a "Zero KB" file). Copies kept in a subfolder, such as a
+  backup of a draft, get no card, like the old versions kept under `replaced/`.
 
 ### Long chats and generation
 
@@ -138,7 +146,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       d4adb05c315137c73f16e4d0111a7e219211ab4ee27eed77025024e9a812d4f3
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       1a34ba3d6be29805a2f710d628148fb11fb86f4a6832d4271bc5ea6b3dade65b
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
