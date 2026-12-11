@@ -38,7 +38,7 @@ let knownSDKReleases: [String: SDKRelease] = [
     ),
     "3.1.0-RC": SDKRelease(
         url: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
-        checksum: "1a34ba3d6be29805a2f710d628148fb11fb86f4a6832d4271bc5ea6b3dade65b"
+        checksum: "d241628c9b3d52b89f4aedcf65c86a4babd74a26f2ee3d26062f7b3a110b90d9"
     ),
 ]
 

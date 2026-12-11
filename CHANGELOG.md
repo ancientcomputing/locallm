@@ -102,6 +102,10 @@ parameter; no declaration was removed.
 - **Fixed: a turn's file cards.** `ChatController` shows a card for each file the turn wrote directly in the chat's
   folder, and never for a folder (a backup folder showed as a "Zero KB" file). Copies kept in a subfolder, such as a
   backup of a draft, get no card, like the old versions kept under `replaced/`.
+- **Fixed: `listFiles` takes the workspace's name in its path.** Like the other Files tools, `listFiles` now reads a
+  path that starts with a workspace's name (`fiction`, `fiction/chapters`) as that workspace and the rest, with or
+  without a `workspace` argument. Before, listing `fiction` in workspace `fiction` looked for `fiction/fiction`. A real
+  folder of that name inside the workspace still comes first.
 
 ### Long chats and generation
 
@@ -146,7 +150,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       1a34ba3d6be29805a2f710d628148fb11fb86f4a6832d4271bc5ea6b3dade65b
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       d241628c9b3d52b89f4aedcf65c86a4babd74a26f2ee3d26062f7b3a110b90d9
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
