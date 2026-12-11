@@ -4261,6 +4261,14 @@ public static var maxReadCharacters: Int
 @concurrent public static func writeFile(in root: URL, path: String, contents: String, overwrite: Bool = false, append: Bool = false, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func editFile(in root: URL, path: String, oldString: String, newString: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func editFileMatching(in root: URL, path: String, pattern: String, template: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> Int
+public struct LineReplacement : Sendable, Equatable
+public let first: String
+public let last: String
+public let removed: Int
+public let added: Int
+public let totalBefore: Int
+public static func == (a: WorkspaceAccess.LineReplacement, b: WorkspaceAccess.LineReplacement) -> Bool
+@concurrent public static func replaceLines(in root: URL, path: String, from: Int, to: Int, with newText: String, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.LineReplacement
 public struct TextEdit : Sendable, Equatable
 public var oldString: String
 public var newString: String

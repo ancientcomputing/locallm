@@ -3216,6 +3216,8 @@ struct WorkspacesPlugin: ToolPlugin {   // id "locallmlab.files", "Files"; retur
 //   searchFiles(query, workspace?, include?)          .read: contents and names, across every place unless one is named
 //   readFile(workspace, path, fromLine?, lineCount?)  .read
 //   writeFile, editFile, deleteFile, copyFile         offered only when some place can be changed, and only for those places
+//   editFile(workspace, path, oldText?, newText?, replaceAll?, regex?, edits?, fromLine?, toLine?): by quote, or (3.1)
+//     lines fromLine…toLine as readFile numbered them, read since the file last changed
 // Access is enforced by the tools, not the prompt (see Saved workspaces): a write to a read-only workspace is refused;
 // scratch never asks; .askBeforeChanges asks for every change; .readWrite runs creates, edits and deletes (deleteFile
 // moves the file to the Trash) and asks only for an overwrite whose old version can't be kept. An overwrite in a
@@ -3790,6 +3792,17 @@ enum WorkspaceAccess {
     @discardableResult @concurrent
     static func editFileMatching(in root: URL, path: String, pattern: String, template: String, replaceAll: Bool,
                                  limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> Int
+    // 3.1: lines from…to (1-based, inclusive, as readFileRange numbers them) become newText's lines; an empty
+    // newText deletes them. A "\r\n" file keeps its line ending. Replaced only if unchanged since it was opened.
+    @concurrent static func replaceLines(in root: URL, path: String, from: Int, to: Int, with newText: String,
+                                         limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.LineReplacement
+    struct LineReplacement: Sendable, Equatable {
+        let first: String         // the first and last line taken out
+        let last: String
+        let removed: Int          // lines taken out and put in
+        let added: Int
+        let totalBefore: Int      // the file's lines before the change
+    }
     // Files only: a directory is refused, a symlink at the leaf is removed itself (never its target). Permanent.
     @concurrent static func deleteFile(in root: URL, path: String) async throws
     // The same checks, but moves the file to the user's Trash, where they can put it back; returns where it went

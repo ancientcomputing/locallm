@@ -88,8 +88,12 @@ parameter; no declaration was removed.
   (default implementation). `DecisionToolMatcher` takes `calibration:` (`DecisionCalibration`, `fittedCalibrations`).
   `CapabilityCard` gains decider wording (`asking(_:)`, `choosing(_:)`). `ToolRequest.init` takes `alreadyOffered:`.
 - **Content framing.** `ContentFrame.wrap` takes `toolNotes:`; `ContentFrame.plain(_:)` and `withoutNoteSeparator(_:)`.
-- **Workspace files.** `WorkspaceAccess.lineCount`, `readFileTail` and `editFileMatching`; `search` takes `countOnly:`
-  (`WorkspaceAccess.FileCount`).
+- **Workspace files.** `WorkspaceAccess.lineCount`, `readFileTail`, `editFileMatching` and `replaceLines`
+  (`WorkspaceAccess.LineReplacement`); `search` takes `countOnly:` (`WorkspaceAccess.FileCount`).
+- **`editFile` replaces lines by number.** The Files tools' `editFile` takes `fromLine` and `toLine` with `newText`,
+  for lines `readFile` numbered since the file last changed, so a model can replace a long passage without quoting it
+  exactly. Lines before an edit stay valid, and the result names the lines replaced and how far the rest moved. A long
+  quote that misses suggests line numbers instead.
 - **Fixed: a PDF page of ordinary text keeps its text layer.** The Documents plug-in's check for a table counted
   commas, periods and hyphens as lines of their own, so a page of plain prose looked like a table and was read by text
   recognition instead of from its text, which can misread figures ("16 GB" as "6 GB"). Marks much shorter than the
@@ -126,6 +130,9 @@ parameter; no declaration was removed.
   `ModelProvider.watchesGenerations`, `ToolPreparation.optionGroups` and `requestedToolsNote`,
   `LocalLMLabError.isGPUMemoryRefusal`.
 - **Live speed.** `LiveCallSpeed`: a model call's phase, time to first token, prompt read and restored, output rate.
+- **Fixed: a stopped reply no longer shows as in progress.** After Stop, a last streamed update could land after the
+  stop had cleared the reply in progress, and the transcript kept showing "Thinking…" with the chat idle. Every
+  `ChatController` turn now clears it when it ends.
 
 ### LocalLMLabSDKInference
 
@@ -150,7 +157,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       d241628c9b3d52b89f4aedcf65c86a4babd74a26f2ee3d26062f7b3a110b90d9
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       b32728774f9eb9da2cfbf9769ea75d552348f9445d097861e6e50130d904fa10
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
