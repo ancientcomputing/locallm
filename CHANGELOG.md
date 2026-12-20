@@ -39,6 +39,10 @@ parameter; no declaration was removed.
   one checkpoint per family (Qwen3.8, Gemma 4, Nemotron 3.5, Inkling 2, Ternary Bonsai, Qwen4, and LFM3 1.7B and
   LFM2.5 24B-A2B), and the prompt-injection run on eight models.
 - **Sliding-window layers** are supported (Gemma 4), saved and restored by the prompt cache.
+- **Graded thinking on Qwen4.** `SessionOptions.effort` reaches Qwen4's template as its `reasoning_effort`, as it
+  does for Inkling 2: `.off`, `.low`, `.high` (also for `.medium`) and `.xhigh` (also for `.max`); no effort leaves the
+  template's default, high. Before, Qwen4 got only on or off, and at high it could keep redrafting in its thinking
+  until the loop check stopped it. A chat that asked for medium renders as before and keeps its prompt cache.
 - `mlx-swift-lm` is pinned at `f61b77e`.
 
 ### Long chats
@@ -159,7 +163,7 @@ parameter; no declaration was removed.
 ```
 LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       b32728774f9eb9da2cfbf9769ea75d552348f9445d097861e6e50130d904fa10
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
-LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  8e76c90887565cdfb226389766d0c3c0c7ae2c2615a51e73dc7274abf9a44940
+LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  125f9167219ef5b9d01b2d513beac47b966b9a0809111758613969356a300f20
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
 ```
 
