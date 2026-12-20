@@ -139,9 +139,11 @@ parameter; no declaration was removed.
   `ChatController` turn now clears it when it ends.
 - **Fixed: a turn that stops keeps the user's message.** When a reply looped, came back empty or announced a step
   it didn't take, and the turn wasn't run again, the session dropped the whole turn, the user's message included, so
-  the model never read it and could take the next message as answering the turn before. The model now keeps the
-  user's message and the line the reply stopped on (or a short note that it stopped before answering); the stopped
-  reasoning and a loop's text are still left out.
+  the model never read it and could take the next message as answering the turn before. A turn that stopped at the
+  end of its reply (a step announced and not taken) now stays as it ran: the user's message, what it read, its
+  reasoning and the line it stopped on, so Continue picks up from there and the prompt cache still matches. Otherwise
+  the model keeps the user's message and the line the reply stopped on (or a short note that it stopped before
+  answering), without a loop's text.
 
 ### LocalLMLabSDKInference
 
@@ -170,7 +172,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       47235a3b3fcf16364f94308e436e8c9f426b6e19d22c079f254bdb37710171d2
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       5bbe4ccbe4c4963ddaf63e5874ac3e09c9a01bdba759ca280cb73294ab760dd9
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  13932d2955fa4c2476695e346c0332381e0fc405c26331553158afebecf5acc7
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
