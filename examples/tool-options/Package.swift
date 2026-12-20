@@ -22,7 +22,7 @@ let knownSDKReleases: [String: SDKRelease] = [
     // The checksum is filled in when 3.1.0-GA is published (the `.sha256` next to the zip on that release).
     "3.1.0-RC": SDKRelease(
         inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKInference-3.1.0-RC.xcframework.zip",
-        inferenceChecksum: "125f9167219ef5b9d01b2d513beac47b966b9a0809111758613969356a300f20"
+        inferenceChecksum: "13932d2955fa4c2476695e346c0332381e0fc405c26331553158afebecf5acc7"
     ),
     "3.1.0-GA": SDKRelease(
         inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKInference-3.1.0-GA.xcframework.zip",

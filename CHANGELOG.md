@@ -154,6 +154,10 @@ parameter; no declaration was removed.
   with a boolean mask, and the app stops with a fatal error. For Qwen4 a larger setting is now lowered to 512, the
   SDK's default, and logged (subsystem `LocalLMLabSDKInference`, category `prefill`). Other models take any chunk
   size, as before.
+- **Fixed: the prompt cache's disk tier after a relaunch.** The first lookup after the app started waited only a tenth
+  of a second for the disk tier's key from the Keychain, so a reopened chat could miss its saved cache and read the
+  whole conversation again (135,000 tokens, 164 s to the first token). It now waits up to 3 s. A plaintext disk tier
+  reads its entries back, and cleaning up without the key deletes nothing.
 
 ### LocalLMLabSDKComponents
 
@@ -168,7 +172,7 @@ parameter; no declaration was removed.
 ```
 LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       47235a3b3fcf16364f94308e436e8c9f426b6e19d22c079f254bdb37710171d2
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
-LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  125f9167219ef5b9d01b2d513beac47b966b9a0809111758613969356a300f20
+LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  13932d2955fa4c2476695e346c0332381e0fc405c26331553158afebecf5acc7
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
 ```
 
