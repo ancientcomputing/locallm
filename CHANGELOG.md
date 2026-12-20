@@ -137,6 +137,11 @@ parameter; no declaration was removed.
 - **Fixed: a stopped reply no longer shows as in progress.** After Stop, a last streamed update could land after the
   stop had cleared the reply in progress, and the transcript kept showing "Thinking…" with the chat idle. Every
   `ChatController` turn now clears it when it ends.
+- **Fixed: a turn that stops keeps the user's message.** When a reply looped, came back empty or announced a step
+  it didn't take, and the turn wasn't run again, the session dropped the whole turn, the user's message included, so
+  the model never read it and could take the next message as answering the turn before. The model now keeps the
+  user's message and the line the reply stopped on (or a short note that it stopped before answering); the stopped
+  reasoning and a loop's text are still left out.
 
 ### LocalLMLabSDKInference
 
@@ -161,7 +166,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       b32728774f9eb9da2cfbf9769ea75d552348f9445d097861e6e50130d904fa10
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       47235a3b3fcf16364f94308e436e8c9f426b6e19d22c079f254bdb37710171d2
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  125f9167219ef5b9d01b2d513beac47b966b9a0809111758613969356a300f20
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
