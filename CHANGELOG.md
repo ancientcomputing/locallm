@@ -144,6 +144,12 @@ parameter; no declaration was removed.
   reasoning and the line it stopped on, so Continue picks up from there and the prompt cache still matches. Otherwise
   the model keeps the user's message and the line the reply stopped on (or a short note that it stopped before
   answering), without a loop's text.
+- **Fixed: a long chat's prompt cache survives a relaunch.** With `trimsOldResults`, a chat that no trim could bring
+  under its threshold had the latest turn's results trimmed every turn, so it no longer matched the prompt cache saved
+  on disk, and the first message after a relaunch read the whole chat again (200,000 tokens). Such a chat now keeps
+  its last three exchanges whole and is trimmed only when that frees 8,000 tokens. And an idle plug-in's tools are no
+  longer dropped when the chat's size isn't known yet (after a relaunch it is estimated): dropped 195,000 tokens into
+  a chat, they too made the next turn read it all again.
 
 ### LocalLMLabSDKInference
 
@@ -172,7 +178,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       5bbe4ccbe4c4963ddaf63e5874ac3e09c9a01bdba759ca280cb73294ab760dd9
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       b1a36ef7df142c0ba4037aff713f87bac3c97791549f437f7155bd114011d471
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  13932d2955fa4c2476695e346c0332381e0fc405c26331553158afebecf5acc7
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
