@@ -705,6 +705,7 @@ enum MLXUsageMetadataKey {
     static let promptCache: String            // String — what the cache did and why ("on", "off: bypassed", …)
     static let promptCacheFirst: String       // String, 3.1 — what the turn's first call restored, from where, or why nothing
     static let promptCacheSlowest: String     // String, 3.1 — the same for the call that read the most ("call 3: …")
+    static let guards: String                 // String, 3.1 — what the SDK's guards did this turn, a line each; else absent
     static let rounds: String                 // Int — model calls this turn
     static let stopReason: String             // String — "stop", "length" or "cancelled"
     static let draftTokensProposed: String    // Int — speculative decoding only
@@ -804,6 +805,7 @@ struct LocalLMLabSession: Sendable {
     var generationWatch: GenerationWatch            // 3.1: how each turn's model call is watched; default .turn (Chat core)
     var lastTurnMetrics: [String: String] { get }   // 3.1: the provider's usage numbers for the latest turn, as text
                                                     // (MLX: the mlx.* keys); empty before a turn or with none
+    var lastTurnReceipts: [String] { get }          // 3.1: what the session's guards did in the latest turn, a line each
     func waitUntilCallsEnd() async                  // the provider's calls have returned; respond/streamResponse wait on
                                                     // it themselves — call it before sending on languageModelSession
     @discardableResult
@@ -4582,6 +4584,7 @@ struct ConversationMeta: Codable, Identifiable, Equatable, Sendable {   // meta.
     var toolHistory: ToolHistory?              // saved with offeredTools; pass both to carryOverTools(_:history:)
     var unanswered: Set<Int>?                  // turns the model service failed on; left out of what the picker reads
     var unansweredNotes: [Int: String]?        // why, when the chat can say better than the default note
+    var turnErrors: [Int: String]?             // 3.1: a failed turn's error, with what the guards did
     var compactions: [Int: ChatCompaction]?    // by the first turn kept word for word after each (a divider there)
     var extra: [String: String]?               // the app's own fields
     var model: String?                         // 3.1: the chat's model (ModelID.description), for every reply; nil in older chats
@@ -4610,6 +4613,7 @@ struct TurnInfo: Codable, Equatable, Sendable {   // what preparing one turn's t
     var toolBlockTokens: Int?
     var cacheFirst: String?                // the provider's line on the prompt cache's first lookup ("restored 0 of …: …")
     var cacheSlowest: String?              // the same for the call that read the most, when another
+    var guards: [String]?                  // what the guards did, a line each: the session's, then the provider's
     // struct Scored (name + score): see the Dynamic tools section
     init(matcher: String, milliseconds: Double, sources: [Scored], offered: [String], connected: [String] = [],
          unavailable: [String] = [], byAttachment: [String] = [])

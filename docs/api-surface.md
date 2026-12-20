@@ -797,6 +797,7 @@ public var suggestedServers: [String : Int]?
 public var toolHistory: ToolHistory?
 public var unanswered: Set<Int>?
 public var unansweredNotes: [Int : String]?
+public var turnErrors: [Int : String]?
 public var compactions: [Int : ChatCompaction]?
 public var extra: [String : String]?
 public var model: String?
@@ -828,6 +829,7 @@ public var restoredTokens: Int?
 public var toolBlockTokens: Int?
 public var cacheFirst: String?
 public var cacheSlowest: String?
+public var guards: [String]?
 public struct Scored : Codable, Equatable, Sendable
 public var name: String
 public var score: Double
@@ -1970,6 +1972,7 @@ public var hostTranscript: HostTranscript
 public func reconcileServerToolArtifacts()
 public var contextBudget: ContextBudget
 public var lastTurnMetrics: [String : String]
+public var lastTurnReceipts: [String]
 public var lastTurnRoom: TurnRoomReport?
 public var auditConversation: String?
 public func cancel()
@@ -4874,6 +4877,7 @@ public static let reducedPrefillWindow: String
 public static let promptCache: String
 public static let promptCacheFirst: String
 public static let promptCacheSlowest: String
+public static let guards: String
 public static let rounds: String
 public static let stopReason: String
 public static let draftTokensProposed: String

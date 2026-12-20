@@ -139,6 +139,11 @@ parameter; no declaration was removed.
   most ("restored 0 of 202327: no restore point within …"). `ChatController` fills them from MLX's
   `promptCacheFirst` and `promptCacheSlowest` usage keys. `lastTurnMetrics` is now cleared as a turn begins, so a turn
   that records none (a loop stopped) no longer shows the turn before's.
+- **What the guards did.** `TurnInfo.guards` saves, a line each, what the SDK's guards did in a turn: older tool
+  results shortened, a reply stopped by the watch, a reply run again quietly, a `requestTools` past its limit, then
+  the provider's own (MLX's `guards` usage key). A guard that acts shows there even when nothing visibly goes wrong.
+  `LocalLMLabSession.lastTurnReceipts` has the session's lines for the latest turn. A turn that fails saves its error
+  and those lines in `ConversationMeta.turnErrors`, so a failure explains itself from the saved chat.
 - **Fixed: a stopped reply no longer shows as in progress.** After Stop, a last streamed update could land after the
   stop had cleared the reply in progress, and the transcript kept showing "Thinking…" with the chat idle. Every
   `ChatController` turn now clears it when it ends.
@@ -165,6 +170,9 @@ parameter; no declaration was removed.
 - `MLXUsageMetadataKey.promptCacheFirst` and `.promptCacheSlowest`: what the turn's first model call restored from the
   prompt cache, from memory or disk (with the disk load time), or why nothing; and the same for the call that read the
   most, when that wasn't the first. `.promptCache` still says whether the cache ran.
+- `MLXUsageMetadataKey.guards`: what the SDK's guards did in the turn, a line each: the thinking cap closing
+  thinking, Inkling's guards keeping a reply going, the prompt read in smaller chunks to fit memory, the prompt cache
+  paused for memory pressure. Absent when none acted.
 - **`SessionOptions.prefillStepSize` is capped at 512 on Qwen4.** On M5 Macs, MLX 0.32.4 (mlx-swift 0.33.0) reads
   a chunk of 1,024 or more tokens of Qwen4's sparse attention through a kernel that doesn't compile for head size 256
   with a boolean mask, and the app stops with a fatal error. For Qwen4 a larger setting is now lowered to 512, the
@@ -177,6 +185,10 @@ parameter; no declaration was removed.
 - **Fixed: Inkling 2 no longer ends a turn on a line that announces a step.** An answer that ended on a colon ("Now
   the cleanup — four edits:") could end the turn there, before the step it announced. Such an answer now can't end
   the turn as it closes, at most twice per model call, so the model goes on to the step in the same reply.
+- **Fixed: a chat with tools keeps its prompt cache across a relaunch.** Which tools a chat had declared was kept only
+  in memory, so the first message after a relaunch declared every tool again at the top, the prompt no longer began as
+  the saved one, and the whole chat was read again (260,000 tokens, over eight minutes on Inkling 2 Mini). That record
+  is now saved with the disk tier and read back; restored from disk, the same chat's first word came in 15 s.
 
 ### LocalLMLabSDKComponents
 
@@ -189,9 +201,9 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       96902d92f9d7d55e12b4e76a0f0718fa43b8115df3d91173de2b68f3714366c0
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       ce8441a8cdf2ac9bee12c191aa710202d311e159cdb96e5469cc725244c257bf
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
-LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  ae9fab5dba516231c330b6b7e902084f24cedd9f47b1cad5a3940d2a4d0c1b37
+LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
 ```
 
