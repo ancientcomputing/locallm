@@ -703,6 +703,8 @@ enum MLXUsageMetadataKey {
     static let cachedPromptTokens: String     // Int — restored from the prompt cache instead of prefilled
     static let reducedPrefillWindow: String   // Int — smallest prefill chunk a too-big prompt was read in; else absent
     static let promptCache: String            // String — what the cache did and why ("on", "off: bypassed", …)
+    static let promptCacheFirst: String       // String, 3.1 — what the turn's first call restored, from where, or why nothing
+    static let promptCacheSlowest: String     // String, 3.1 — the same for the call that read the most ("call 3: …")
     static let rounds: String                 // Int — model calls this turn
     static let stopReason: String             // String — "stop", "length" or "cancelled"
     static let draftTokensProposed: String    // Int — speculative decoding only
@@ -4606,6 +4608,8 @@ struct TurnInfo: Codable, Equatable, Sendable {   // what preparing one turn's t
     var totalMilliseconds: Double?         // sending the message to the reply's last word
     var restoredTokens: Int?
     var toolBlockTokens: Int?
+    var cacheFirst: String?                // the provider's line on the prompt cache's first lookup ("restored 0 of …: …")
+    var cacheSlowest: String?              // the same for the call that read the most, when another
     // struct Scored (name + score): see the Dynamic tools section
     init(matcher: String, milliseconds: Double, sources: [Scored], offered: [String], connected: [String] = [],
          unavailable: [String] = [], byAttachment: [String] = [])

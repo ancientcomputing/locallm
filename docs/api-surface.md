@@ -826,6 +826,8 @@ public var firstTokenMilliseconds: Double?
 public var totalMilliseconds: Double?
 public var restoredTokens: Int?
 public var toolBlockTokens: Int?
+public var cacheFirst: String?
+public var cacheSlowest: String?
 public struct Scored : Codable, Equatable, Sendable
 public var name: String
 public var score: Double
@@ -4870,6 +4872,8 @@ public static let tokensPerSecond: String
 public static let cachedPromptTokens: String
 public static let reducedPrefillWindow: String
 public static let promptCache: String
+public static let promptCacheFirst: String
+public static let promptCacheSlowest: String
 public static let rounds: String
 public static let stopReason: String
 public static let draftTokensProposed: String
