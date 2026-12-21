@@ -391,6 +391,7 @@ public var hashValue: Int
 @MainActor final public func addSource(_ card: ChatCard, url: URL, name: String, authType: MCPAuthType, token: String?, trusted: Bool = false, headers: [String : String] = [:]) async
 @MainActor final public func showAddSource(url: String = "", name: String = "") -> ChatCard
 @MainActor final public func sendWithoutKey(_ card: ChatCard)
+@MainActor final public func compactIfNeeded()
 nonisolated public static let compactionWindowShare: Double
 nonisolated public static func compactionRoom(window: Int) -> Int
 nonisolated public static func compactionThreshold(_ configured: Int, window: Int?) -> Int

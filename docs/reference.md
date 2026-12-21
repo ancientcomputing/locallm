@@ -4343,6 +4343,8 @@ has dealt with it.
     nonisolated static func compactionThreshold(_ configured: Int, window: Int?) -> Int   // compactsAbove, lowered for a small window
     nonisolated static func compactionRoom(window: Int) -> Int   // 3.1: the most of window read before compacting: the share,
                                                        // or as far as the next turn still fits under the tool limit if more
+    func compactIfNeeded()                             // 3.1: after lowering compactionPolicy or compactsAbove: compacts now if
+                                                       // the chat is past the new point and no reply is running
     func cancelCompaction()                            // stop a running compaction, chat unchanged (call before quitting)
 
     // --- labels ---

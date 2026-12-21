@@ -114,6 +114,11 @@ parameter; no declaration was removed.
   path that starts with a workspace's name (`fiction`, `fiction/chapters`) as that workspace and the rest, with or
   without a `workspace` argument. Before, listing `fiction` in workspace `fiction` looked for `fiction/fiction`. A real
   folder of that name inside the workspace still comes first.
+- **Fixed: three Files tools refusals.** A `readFile` from line 1 with a `lineCount` past the end returned the whole
+  file but didn't count as a full read, so `writeFile` refused to rewrite it; it now counts. An `editFile` quote of a
+  file's last lines that ends in a line break the file doesn't have now matches there, and the file keeps its ending.
+  When an edit quotes text an earlier edit in the same call replaced, the error now says they overlap. And `editFile`
+  takes the file named inside the edits when every edit names the same one.
 
 ### Long chats and generation
 
@@ -126,7 +131,9 @@ parameter; no declaration was removed.
 - **Continuing a chat in another model.** `ChatContinuation`, `ChatHandoff` (summary, progress, outcome) and
   `ConversationStore.createContinuation(of:model:summary:seed:)`.
 - **Chat core.** `ChatController`: `complete(_:notice:resend:)`, `handoffSummary(useModel:)`, `isSummarizing`,
-  `modelTranscript`, `compactionRoom(window:)`. `ChatConfiguration`: `compactionPolicy`, `useSavedWorkspace`.
+  `modelTranscript`, `compactionRoom(window:)`, `compactIfNeeded()`. `ChatConfiguration`: `compactionPolicy`,
+  `useSavedWorkspace`. Call `compactIfNeeded()` after lowering `compactionPolicy` or `compactsAbove`: a chat already
+  past the new point compacts at once when no reply is running (before, it waited for the next reply).
   `ChatSetup`: `summarizesInContext`, `notesChanges`, `summaryWatch`. `ConversationStore.searchInBackground(_:)`.
   `ChatAttachments.isPasted(_:)`. `ComposerIntent.detect` takes `bareTokens:`.
 - **Sessions.** `LocalLMLabSession.stopTurn()`, `lastTurnMetrics`, `generationWatch`, `noteAccessGranted(_:)` and
@@ -206,7 +213,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       050645922e4b5c1e44510f302e7fb95a74fdb48bfec56b02037a354940aefbb8
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       1b2368c46e31ccd902e720ccb1a9f0d9a7b203fd2177a0963cc454050c8bc3c4
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
