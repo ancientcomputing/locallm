@@ -97,7 +97,8 @@ parameter; no declaration was removed.
 - **`editFile` replaces lines by number.** The Files tools' `editFile` takes `fromLine` and `toLine` with `newText`,
   for lines `readFile` numbered since the file last changed, so a model can replace a long passage without quoting it
   exactly. Lines before an edit stay valid, and the result names the lines replaced and how far the rest moved. A long
-  quote that misses suggests line numbers instead.
+  quote that misses suggests line numbers instead. Line numbers sent with a quote, or with the new text inside a
+  one-item `edits` list, still edit: the quote decides, and when it misses, current line numbers replace those lines.
 - **Fixed: a PDF page of ordinary text keeps its text layer.** The Documents plug-in's check for a table counted
   commas, periods and hyphens as lines of their own, so a page of plain prose looked like a table and was read by text
   recognition instead of from its text, which can misread figures ("16 GB" as "6 GB"). Marks much shorter than the
@@ -213,7 +214,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       1b2368c46e31ccd902e720ccb1a9f0d9a7b203fd2177a0963cc454050c8bc3c4
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       9eb648104da0d3315d14ad9f82c06a2046d89bf2e11b58d083f0fb03016f1002
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
