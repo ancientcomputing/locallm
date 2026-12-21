@@ -144,6 +144,11 @@ parameter; no declaration was removed.
   the provider's own (MLX's `guards` usage key). A guard that acts shows there even when nothing visibly goes wrong.
   `LocalLMLabSession.lastTurnReceipts` has the session's lines for the latest turn. A turn that fails saves its error
   and those lines in `ConversationMeta.turnErrors`, so a failure explains itself from the saved chat.
+- **Fixed: the line a model writes before a tool call stays in view.** The host transcript showed a turn's replies
+  so far only in the reply in progress, so a line like "Now the revision — four edits:" went as the next model call
+  started and came back only at the turn's end. Each reply now takes its place as a tool call starts. And
+  `lastTurnMetrics` gives a provider's text as text: a value that came through as generated content (the prompt
+  cache's record, the guards' lines) was its JSON, quoted and with escaped line breaks.
 - **Fixed: a stopped reply no longer shows as in progress.** After Stop, a last streamed update could land after the
   stop had cleared the reply in progress, and the transcript kept showing "Thinking…" with the chat idle. Every
   `ChatController` turn now clears it when it ends.
@@ -201,7 +206,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       ce8441a8cdf2ac9bee12c191aa710202d311e159cdb96e5469cc725244c257bf
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       050645922e4b5c1e44510f302e7fb95a74fdb48bfec56b02037a354940aefbb8
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
