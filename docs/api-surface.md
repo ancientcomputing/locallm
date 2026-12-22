@@ -4,7 +4,7 @@
 > Do not hand-edit. `reference.md`, "The reference" is the *narrative* reference; this is the check.
 > Get-only properties print as a plain `var` here (a stored `public internal(set) var`, such as the connector
 > stores, included); `reference.md` marks them `{ get }`.
-> SDK version: `"3.1.0-RC"` · generated 2026-12-08T00:21Z
+> SDK version: `"3.1.0-GA"` · generated 2026-12-22T19:21Z
 
 ## LocalLMLabSDKCore
 
@@ -1601,9 +1601,10 @@ public let name: String
 public let description: String
 public let parameters: GenerationSchema
 public let toolOrigin: ToolOrigin
-public init(name: String, description: String, argumentsJSONSchema: Data, root: URL, previewCharacters: Int = 600, inlineCharacterLimit: Int? = nil, origin: ToolOrigin = .host, followUp: String = "read it back a window at a time with readFileRange", saveAsPolicy: SaveAsPolicy = .default, invoke: @escaping @Sendable (GeneratedContent) async -> String) throws
+public init(name: String, description: String, argumentsJSONSchema: Data, root: URL, previewCharacters: Int = 600, inlineCharacterLimit: Int? = nil, origin: ToolOrigin = .host, followUp: String = "read it back a window at a time with readFileRange", saveAsPolicy: SaveAsPolicy = .default, invokeOnlyReads: Bool = false, invoke: @escaping @Sendable (GeneratedContent) async -> String) throws
 nonisolated public func call(arguments: GeneratedContent) async throws -> String
 public typealias Output = String
+public func runsConcurrently(for arguments: GeneratedContent) -> Bool
 public enum GenerationErrorDescription
 public static func describe(_ error: any Error) async -> String
 public static func describeSync(_ error: any Error) -> String
@@ -2692,6 +2693,7 @@ nonisolated public func call(arguments: GeneratedContent) async throws -> String
 public static func convertToMCPArguments(_ content: GeneratedContent) -> [String : MCPValue]
 public typealias Arguments = GeneratedContent
 public typealias Output = String
+public func runsConcurrently(for arguments: GeneratedContent) -> Bool
 public struct MCPFileBackedOutput : Sendable, Equatable
 public var root: URL
 public var previewCharacters: Int
@@ -3501,6 +3503,8 @@ public init(_ impact: ToolImpact, _ reason: String)
 public static func == (a: CallImpact, b: CallImpact) -> Bool
 public protocol OutboundTool : Tool
 public var sendsDataOut: Bool { get }
+public protocol ConcurrentTool : Tool
+public func runsConcurrently(for arguments: GeneratedContent) -> Bool
 public protocol ArgumentCheckedTool : Tool
 public func argumentRefusal(for arguments: GeneratedContent) -> String?
 public protocol CallImpactRatedTool : ImpactRatedTool
@@ -4268,6 +4272,13 @@ public static var maxReadCharacters: Int
 @concurrent public static func writeFile(in root: URL, path: String, contents: String, overwrite: Bool = false, append: Bool = false, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func editFile(in root: URL, path: String, oldString: String, newString: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func editFileMatching(in root: URL, path: String, pattern: String, template: String, replaceAll: Bool, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> Int
+public struct TextEdit : Sendable, Equatable
+public var oldString: String
+public var newString: String
+public var replaceAll: Bool
+public init(oldString: String, newString: String, replaceAll: Bool = false)
+public static func == (a: WorkspaceAccess.TextEdit, b: WorkspaceAccess.TextEdit) -> Bool
+public static func editFile(in root: URL, path: String, edits: [WorkspaceAccess.TextEdit], limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 public struct LineReplacement : Sendable, Equatable
 public let first: String
 public let last: String
@@ -4276,13 +4287,6 @@ public let added: Int
 public let totalBefore: Int
 public static func == (a: WorkspaceAccess.LineReplacement, b: WorkspaceAccess.LineReplacement) -> Bool
 @concurrent public static func replaceLines(in root: URL, path: String, from: Int, to: Int, with newText: String, limits: WorkspaceAccess.WorkspaceLimits = .default) async throws -> WorkspaceAccess.LineReplacement
-public struct TextEdit : Sendable, Equatable
-public var oldString: String
-public var newString: String
-public var replaceAll: Bool
-public init(oldString: String, newString: String, replaceAll: Bool = false)
-public static func == (a: WorkspaceAccess.TextEdit, b: WorkspaceAccess.TextEdit) -> Bool
-public static func editFile(in root: URL, path: String, edits: [WorkspaceAccess.TextEdit], limits: WorkspaceAccess.WorkspaceLimits = .default) async throws
 @concurrent public static func deleteFile(in root: URL, path: String) async throws
 @concurrent public static func trashFile(in root: URL, path: String) async throws -> URL?
 public var errorDescription: String?
@@ -5129,7 +5133,7 @@ public func update() async
 public init(
 public init(_ name: String, detail: String? = nil, help: String? = nil)
 public init(_ text: String, dismiss: @escaping () -> Void)
-public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void)
+public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, carryOn: (() -> Void)? = nil, dismiss: @escaping () -> Void)
 public init(access: Binding<Workspace.Access>)
 public init(apiKey: Binding<String>, onCommit: @escaping () -> Void = {})
 public init(body: Font, text: Color, lineSpacing: CGFloat, listSpacing: CGFloat, inlineCode: Font,

@@ -140,17 +140,22 @@ final class Chat: ObservableObject {
         }
     }
 
-    /// Asks macOS for the access a turn needed, through the SDK, and on a yes sends the message again.
-    func grant(_ request: AccessRequest) async {
+    /// Asks macOS for the access a turn needed, through the SDK, and sends the message again: with the access, or
+    /// without it when the user said no. Don't Allow is the answer: the app says where to change it and doesn't ask
+    /// again or open System Settings by itself (App Review 5.1.1(iv)).
+    func askMacOS(_ request: AccessRequest) async {
         access = nil
-        var granted = true
+        var refused: [PluginPermission] = []
         for permission in request.missing {
             guard let connector = Connector(rawValue: permission.rawValue) else { continue }
-            let result = await SystemPermissions.requestAccess(connector)
-            if result.needsSystemSettings { SystemPermissions.openSystemSettings(for: connector) }
-            granted = granted && result.granted
+            if await !SystemPermissions.requestAccess(connector).granted { refused.append(permission) }
         }
-        if granted { await send(request.message) }
+        if !refused.isEmpty {
+            let what = refused.map(\.userData).joined(separator: " and ")
+            lines.append(Line(kind: .note, text: "Going on without \(what). To change that: System Settings › Privacy & Security."))
+            session?.skipForNextTurn(permissions: Set(refused))
+        }
+        await send(request.message)
     }
 }
 
@@ -190,14 +195,17 @@ struct ChatView: View {
         .frame(minWidth: 520, minHeight: 480)
         .sheet(item: $chat.access) { request in
             VStack(alignment: .leading, spacing: 12) {
-                Text("Allow access to \(request.missing.map(\.userData).joined(separator: " and "))?").font(.headline)
-                Text("\(request.displayName) needs it for your last message, which is sent again once you allow it.")
+                // One way on, to macOS's own request, where the user decides: a screen before it may not say "Allow" or
+                // offer to put it off (App Review 5.1.1(iv)).
+                Text("\(request.displayName) needs access").font(.headline)
+                Text("Your last message needs \(request.missing.map(\.userData).joined(separator: " and ")). "
+                     + "When macOS asks, you choose there whether to allow it. Then the message is sent again.")
                 HStack {
                     Spacer()
-                    Button("Not Now") { chat.access = nil }
-                    Button("Allow") { Task { await chat.grant(request) } }.keyboardShortcut(.defaultAction)
+                    Button("Continue") { Task { await chat.askMacOS(request) } }.keyboardShortcut(.defaultAction)
                 }
             }
+            .interactiveDismissDisabled()
             .padding()
             .frame(width: 420)
         }
@@ -229,15 +237,17 @@ struct ChatView: View {
 /// Access to Calendar, Reminders and Contacts, asked through SystemPermissions.
 struct AccessBar: View {
     @State private var refresh = 0
+    /// Refused in macOS's request, now or earlier: the button then opens System Settings instead of asking.
+    @State private var refused: Set<Connector> = []
 
     var body: some View {
         HStack {
             ForEach([Connector.calendar, .reminders, .contacts], id: \.self) { connector in
-                let granted = SystemPermissions.isAuthorized(connector)
-                Button(granted ? "\(connector.rawValue.capitalized) ✓" : "Allow \(connector.rawValue.capitalized)") {
+                let granted = SystemPermissions.isAuthorized(connector), name = connector.rawValue.capitalized
+                Button(granted ? "\(name) ✓" : refused.contains(connector) ? "\(name) in System Settings…" : "Connect \(name)…") {
+                    if refused.contains(connector) { SystemPermissions.openSystemSettings(for: connector); return }
                     Task {
-                        let result = await SystemPermissions.requestAccess(connector)
-                        if result.needsSystemSettings { SystemPermissions.openSystemSettings(for: connector) }
+                        if await !SystemPermissions.requestAccess(connector).granted { refused.insert(connector) }
                         refresh += 1
                     }
                 }

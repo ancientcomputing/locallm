@@ -20,7 +20,7 @@ struct SDKRelease {
 // edit `defaultSDKVersion` here. For a release not listed, add its entry — the URL follows the
 // pattern below and the checksum is the `.sha256` file next to the zip on that GitHub release —
 // or just replace the two strings in place.
-let defaultSDKVersion = "3.1.0-RC"
+let defaultSDKVersion = "3.1.0-GA"
 
 let knownSDKReleases: [String: SDKRelease] = [
     "2.3.0-GA": SDKRelease(
@@ -35,9 +35,9 @@ let knownSDKReleases: [String: SDKRelease] = [
         url: "https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip",
         checksum: "2b286cfecae1f6596c64255d72550a30f6f3cfe8323e4aa2a5176a4275699451"
     ),
-    "3.1.0-RC": SDKRelease(
-        url: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
-        checksum: "a6efd9676a5d380f3776ad2ae2efa708b961531572142c47cd614febd1851796"
+    "3.1.0-GA": SDKRelease(
+        url: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKCore-3.1.0-GA.xcframework.zip",
+        checksum: "8009048cc8e3f1a9545cb3b3ee8399c1a39f5a3f058fb0fa883d018421f62f5e"
     ),
 ]
 

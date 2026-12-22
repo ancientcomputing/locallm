@@ -24,9 +24,7 @@ recompiling. A breaking change waits for 2.0. (Before RC.1, `1.0.0-beta.N` and e
 beta.4 → RC.1 changes that can break a build are listed under *Changed — breaking (pre-GA)* in the
 RC.1 entry, and each entry's own "Beta caveats" apply to the betas.)
 
-## 3.1.0 — RC — 2026-12-06
-
-<!-- DRAFT: confirm the headline list and wording before the GA entry. -->
+## 3.1.0 — GA — 2026-12-22
 
 Additive only: code that builds against 3.0.0 builds unchanged. Every declaration that changed gained a defaulted
 parameter; no declaration was removed.
@@ -84,6 +82,10 @@ parameter; no declaration was removed.
 - **Permissions.** `SystemPermissions` (the stores, `status(_:)`) replaces `Connectors`, which is now
   `typealias Connectors = SystemPermissions` with the same four static functions. `ChatPlugins.standard` takes
   `connectors:`.
+- **The permission card leaves the decision to macOS** (App Review 5.1.1(iv)). Before macOS's own request, the card has
+  one button, Continue. Don't Allow is the user's answer: the message is sent again without that access, and the model is
+  told not to ask for it. Where access was refused earlier, the card says where to turn it on, with Open System Settings
+  and OK.
 - **Status lines and targets.** `ToolStatusText` and `ToolStatusTextProviding` (what a tool is doing, and did, in
   words; the built-in tools provide it). `ToolTarget` and `TargetResolvingTool`: a tool that changes items it finds
   by name says which ones a call would change; the SDK resolves them when the user is asked and again just before the
@@ -131,6 +133,9 @@ parameter; no declaration was removed.
   to one file at once could lose a change: each read the file and wrote it back whole, and all three said "Edited".
   The Files tools (`writeFile`, `editFile`, `deleteFile`, `copyFile`) and `writeDocument` also wait for each other
   across sessions, so two chats can't overwrite each other's change. A call waiting for approval holds up no one.
+  An MCP tool its server labels read-only (`readOnlyHint`) still runs beside others, whether or not the server is
+  trusted, so several searches at once take no longer than one; how it is rated, confirmed and refused is unchanged.
+  `ConcurrentTool` says so for your own `Tool` types, and `FileBackedTool.init` takes `invokeOnlyReads:`.
 
 ### Long chats and generation
 
@@ -217,7 +222,13 @@ parameter; no declaration was removed.
 ### LocalLMLabSDKComponents
 
 - `LiveSpeedView`, `MCPHeaderFields` (with `MCPHeaderDraft`) and `ChatContinuationHeader`.
-- `EmptyReplyCardView.init` takes `kept:` and `keptCharacters:`.
+- `EmptyReplyCardView.init` takes `kept:`, `keptCharacters:` and `carryOn:`.
+- **Continue.** A reply that stopped partway (it said what it would do next, or stopped before answering) offers a
+  Continue button, which picks up where it left off. Retry asks first when the turn already changed something.
+- **Tool rows** say what the Files tools did ("Edited brief.md"), and a miss the model then fixed reads "Didn't work at
+  first".
+- **Fixed:** "Thinking…" no longer keeps spinning after Stop, and a reply in progress is no longer drawn twice while its
+  tool runs.
 
 `LocalLMLabSDKClaude`, `LocalLMLabSDKRemote` and `MCPAppsHost` have no API changes.
 [`docs/api-surface.md`](docs/api-surface.md) lists every public declaration.
@@ -225,10 +236,10 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       a6efd9676a5d380f3776ad2ae2efa708b961531572142c47cd614febd1851796
-LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
-LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
-LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
+LocalLMLabSDKCore-3.1.0-GA.xcframework.zip       8009048cc8e3f1a9545cb3b3ee8399c1a39f5a3f058fb0fa883d018421f62f5e
+LocalLMLabSDKClaude-3.1.0-GA.xcframework.zip     493c5ad05940d0e2c3819c61ec26b3a9d3be2a26335178a50e8798db58729a2d
+LocalLMLabSDKInference-3.1.0-GA.xcframework.zip  93c4d21284b611edba1fe02eb31f2a826e0aaff5fe755dcabc41255fcecaf267
+LocalLMLabSDKRemote-3.1.0-GA.xcframework.zip     21e78a707cf675d34f20c09ad76d684b41ee90596774f8bafd929b5c7b66ec4b
 ```
 
 ---

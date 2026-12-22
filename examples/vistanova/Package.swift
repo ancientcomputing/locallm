@@ -21,35 +21,15 @@ struct SDKRelease {
 // Build against another published version: set LOCALLM_SDK_VERSION in your shell (works for
 // `swift build` / CI, NOT inside Xcode), or edit `defaultSDKVersion` here. For a release not listed,
 // add its entry (URL + the `.sha256` next to the zip on the GitHub release) or just replace the
-// strings in place. Needs a release that includes `MLXModelProvider(pinnedRevisions:)` and
-// `cancelDownload(_:)`: the checksums below are the 1.0.0-RC.1 binaries as re-published on
-// 2026-09-19. An RC.1 pulled earlier fails the checksum check — re-resolve packages.
-let defaultSDKVersion = "3.1.0-RC"
+// strings in place. Needs 3.1.0-GA or later: the search tool uses `ConcurrentTool`.
+let defaultSDKVersion = "3.1.0-GA"
 
 let knownSDKReleases: [String: SDKRelease] = [
-    "2.3.0-GA": SDKRelease(
-        coreURL: "https://github.com/ancientcomputing/locallm/releases/download/v2.3.0-GA/LocalLMLabSDKCore-2.3.0-GA.xcframework.zip",
-        coreChecksum: "7821197d0cf5b4c92e36af5c537295e594afbb55d60d2f98b0773a3625403575",
-        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v2.3.0-GA/LocalLMLabSDKInference-2.3.0-GA.xcframework.zip",
-        inferenceChecksum: "63dc8bcba5e91e1324809ca412a23ebb0b9e04386361436eacc0be9fe6d4a8e0"
-    ),
-    "2.3.1-GA": SDKRelease(
-        coreURL: "https://github.com/ancientcomputing/locallm/releases/download/v2.3.1-GA/LocalLMLabSDKCore-2.3.1-GA.xcframework.zip",
-        coreChecksum: "0dc1e30235607fa2991e13fc97ca1f5c87b1b60b33999570d09ac31ae0c7990c",
-        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v2.3.1-GA/LocalLMLabSDKInference-2.3.1-GA.xcframework.zip",
-        inferenceChecksum: "7663074fc31919ba2970c99d7835fbad93415370b29ad828a32def0db73c7e8e"
-    ),
-    "3.0.0-GA": SDKRelease(
-        coreURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKCore-3.0.0-GA.xcframework.zip",
-        coreChecksum: "2b286cfecae1f6596c64255d72550a30f6f3cfe8323e4aa2a5176a4275699451",
-        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.0.0-GA/LocalLMLabSDKInference-3.0.0-GA.xcframework.zip",
-        inferenceChecksum: "e89336700bba35a546967a66eb34e3fb59e44a8150758da44ec95a104047bd54"
-    ),
-    "3.1.0-RC": SDKRelease(
-        coreURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKCore-3.1.0-RC.xcframework.zip",
-        coreChecksum: "a6efd9676a5d380f3776ad2ae2efa708b961531572142c47cd614febd1851796",
-        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKInference-3.1.0-RC.xcframework.zip",
-        inferenceChecksum: "5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3"
+    "3.1.0-GA": SDKRelease(
+        coreURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKCore-3.1.0-GA.xcframework.zip",
+        coreChecksum: "8009048cc8e3f1a9545cb3b3ee8399c1a39f5a3f058fb0fa883d018421f62f5e",
+        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKInference-3.1.0-GA.xcframework.zip",
+        inferenceChecksum: "93c4d21284b611edba1fe02eb31f2a826e0aaff5fe755dcabc41255fcecaf267"
     ),
 ]
 

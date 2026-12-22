@@ -150,16 +150,17 @@ public struct PermissionCardView: View {
                 HStack {
                     if problem.offersTryAgain { Button("Try Again", action: allow).buttonStyle(.borderedProminent) }
                     if problem.offersSystemSettings, let openSettings { Button("Open System Settings", action: openSettings) }
-                    Button("Not Now", action: dismiss)
+                    // OK, not Not Now: macOS's answer stands, and there's no request to put off (App Review 5.1.1(iv)).
+                    // A card that holds its message sends it without the access.
+                    Button("OK", action: dismiss)
                 }
             } else {
-                cardHeader("Allow access to \(name)", systemImage: "lock.shield")
-                Text("This needs access to your \(missing.map(\.rawValue).sorted().joined(separator: " and ")). macOS asks you next; your request runs once it's allowed.")
+                cardHeader("\(name) needs access", systemImage: "lock.shield")
+                Text("To answer, this needs your \(missing.map(\.rawValue).sorted().joined(separator: " and ")). macOS asks you next, and you choose there whether to allow it.")
                     .font(.callout).foregroundStyle(.secondary)
-                HStack {
-                    Button("Allow Access…", action: allow).buttonStyle(.borderedProminent)
-                    Button("Not Now", action: dismiss)
-                }
+                // One way on, to macOS's own request, where the user allows or declines (App Review 5.1.1(iv),
+                // 2026-12-19: a card before the request may not say "Allow" or offer to put the request off).
+                Button("Continue", action: allow).buttonStyle(.borderedProminent)
             }
         }
     }
@@ -412,15 +413,19 @@ public struct EmptyReplyCardView: View {
     let kept: String?
     let keptCharacters: Int
     let retry: (() -> Void)?
+    let carryOn: (() -> Void)?
     let dismiss: () -> Void
 
-    /// `retry`: nil hides the button (a tool ran in the turn, or a later turn followed). `kept`: what a reply stopped at
-    /// the window had written (`EmptyReply.kept`, its start), shown folded, as plain text; `keptCharacters`, its length.
-    public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void) {
+    /// `retry`: nil hides the button (a tool ran in the turn, or a later turn followed). `carryOn`: a Continue button,
+    /// first, for a reply that stopped mid-step (the turn stays as it ran, so the model picks up where it was). `kept`:
+    /// what a reply stopped at the window had written (`EmptyReply.kept`, its start), shown folded, as plain text;
+    /// `keptCharacters`, its length.
+    public init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, carryOn: (() -> Void)? = nil, dismiss: @escaping () -> Void) {
         self.text = text
         self.kept = kept
         self.keptCharacters = keptCharacters
         self.retry = retry
+        self.carryOn = carryOn
         self.dismiss = dismiss
     }
 
@@ -430,6 +435,7 @@ public struct EmptyReplyCardView: View {
                 Image(systemName: "exclamationmark.bubble").foregroundStyle(.orange)
                 Text(text).font(.callout).textSelection(.enabled)
                 Spacer()
+                if let carryOn { Button("Continue", action: carryOn).buttonStyle(.borderedProminent) }
                 if let retry { Button("Retry", action: retry).buttonStyle(.bordered) }
                 Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityLabel("Dismiss")
             }
@@ -616,6 +622,15 @@ public struct ChatCardView<Custom: View>: View {
             // A loop's card comes after two tries that both looped, so Retry may loop again; rewording often helps
             // more (the step-7 check: a loop's first rerun answered 29 times, its second 4, 2026-12-05).
             let canRetry = controller.canRetry(card)
+            // A reply that stopped mid-step (a step announced, or nothing shown after its reasoning) and the latest:
+            // the turn stays as it ran, so Continue picks up from it, not Retry from scratch (2026-12-20).
+            let latest = controller.status == .ready && card.after == (controller.session?.hostTranscript.entries.count ?? 0)
+            if latest, empty.stop == nil, !empty.garbled, !empty.repeated {
+                EmptyReplyCardView(ChatReplyContext.stoppedMidStep(empty), kept: empty.kept, keptCharacters: empty.keptCharacters,
+                                   retry: nil, carryOn: { controller.send(ChatReplyContext.continueMessage, attachments: []) }) {
+                    controller.dismiss(card)
+                }
+            } else {
             let hint = empty.changedSomething ? ""
                 : empty.stop?.reason == .brokenText ? (canRetry ? " Retry may break up again; rewording the message often helps."
                                                                 : " Send the message again, or reword it.")
@@ -625,6 +640,7 @@ public struct ChatCardView<Custom: View>: View {
             EmptyReplyCardView(empty.note + hint, kept: empty.kept, keptCharacters: empty.keptCharacters,
                                retry: canRetry ? { controller.retry(card) } : nil) {
                 controller.dismiss(card)
+            }
             }
         case .custom:
             custom(card)

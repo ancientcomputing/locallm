@@ -70,7 +70,12 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
     }
 
     private var entries: [HostTranscript.Entry] { controller.session?.hostTranscript.entries ?? [] }
-    private var replyInProgress: HostTranscript.ReplyInProgress? { controller.session?.hostTranscript.replyInProgress }
+    /// The reply streaming in, only while a turn runs: one left set after Stop (a last streamed update landing after the
+    /// stop cleared it) kept "Thinking…" spinning with the chat idle, and hid the last turn's Continue, Retry and Edit
+    /// (ChatAgain, 2026-12-10).
+    private var replyInProgress: HostTranscript.ReplyInProgress? {
+        controller.status == .responding ? controller.session?.hostTranscript.replyInProgress : nil
+    }
     private var meta: ConversationMeta? { controller.store.meta(controller.conversation) }
 
     public var body: some View {
@@ -102,8 +107,11 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
                     ForEach(Array(entries.enumerated().dropFirst(first)), id: \.element.id) { index, entry in
                         row(index, entry, entries, meta)
                     }
-                    if let reply = replyInProgress {
+                    if let reply = replyInProgress, !ChatReplyContext.isShownAlready(reply, in: entries) {
                         ReplyInProgressView(reply: reply)
+                    } else if replyInProgress != nil {
+                        // Its thinking and line are in the chat already; its tool is running.
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Working…").foregroundStyle(.secondary) }
                     } else if controller.isCompacting {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -237,7 +245,10 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
             let context = ChatReplyContext(turn: entry.turn, isLast: index == entries.count - 1,
                                            text: replyText(turn: entry.turn, entries), info: meta?.turns[entry.turn])
             ChatTurnFooter(controller: controller, files: meta?.files[entry.turn] ?? [], context: context,
-                           developer: developer, showsChip: toolDetail == .detailed, extras: replyExtras)
+                           developer: developer, showsChip: toolDetail == .detailed,
+                           offersContinue: context.isLast && ChatReplyContext.offersContinue(turn: entry.turn, in: entries),
+                           changes: context.isLast ? ChatReplyContext.changes(turn: entry.turn, in: entries) : [],
+                           extras: replyExtras)
         }
         cards(after: index + 1)
     }
@@ -309,7 +320,7 @@ public struct ChatTranscriptView<Empty: View, ReplyExtras: View, Widget: View, C
     private func failureShown(after last: Int, _ entries: [HostTranscript.Entry]) -> ChatPlainToolRow<Widget>.Failure {
         let turn = entries[last].turn
         let later = entries[(last + 1)...].prefix { $0.turn == turn }
-        if later.contains(where: { if case .toolCall(let record) = $0.content { record.state == .finished } else { false } }) {
+        if later.contains(where: { if case .toolCall(let record) = $0.content { record.state == .finished && !ChatToolCallText.reportedError(record) } else { false } }) {
             return .recovered
         }
         let isLatest = entries.last?.turn == turn
@@ -354,6 +365,71 @@ public extension ChatReplyContext {
             return nil
         }
         .joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// What Continue sends: a message the chat shows, as the user would type it. Just the word, so it fits whatever
+    /// the step was.
+    internal static var continueMessage: String { "Continue." }
+
+    /// Whether the reply in progress is already in the chat: as a tool call starts, the turn's replies so far are added
+    /// in place (Core), while the reply in progress still holds the same call's thinking and line until the next model
+    /// call begins, so it showed twice (ChatAgain, 2026-12-20).
+    internal static func isShownAlready(_ reply: HostTranscript.ReplyInProgress, in entries: [HostTranscript.Entry]) -> Bool {
+        guard let turn = entries.last?.turn else { return false }
+        let ofTurn = entries.reversed().prefix { $0.turn == turn }
+        let answer = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !answer.isEmpty {
+            for entry in ofTurn { if case .assistant(let text) = entry.content { return text.trimmingCharacters(in: .whitespacesAndNewlines) == answer } }
+            return false
+        }
+        guard let reasoning = reply.reasoning?.trimmingCharacters(in: .whitespacesAndNewlines), !reasoning.isEmpty else { return false }
+        for entry in ofTurn { if case .reasoning(let text) = entry.content { return text.trimmingCharacters(in: .whitespacesAndNewlines) == reasoning } }
+        return false
+    }
+
+    /// A stopped-reply card's words when Continue can carry the turn on: what happened, and that Continue picks up.
+    internal static func stoppedMidStep(_ empty: EmptyReply) -> String {
+        (empty.announced ? "The model said what it would do next, then stopped." : "The model stopped before answering.")
+            + " Continue picks up where it left off."
+    }
+
+    /// Why Retry asks: running the message again doesn't undo what the turn's tools did, and may do it again.
+    internal static func retryWarning(_ changes: [String]) -> String {
+        let listed = changes.prefix(3).joined(separator: ", ") + (changes.count > 3 ? ", and more" : "")
+        return "This reply already made changes (\(listed)). Retry runs your message again from the start: it doesn't "
+            + "undo those changes, and they may be made again."
+    }
+
+    /// A reply longer than this is an answer, not a line said before a step (as `EmptyReply` judges it).
+    internal static let shortReply = 300
+
+    /// Whether the reply offers Continue: the turn ends on a short line of text that isn't a question, often a step
+    /// announced and not taken ("Now the journey. Let me write Chapter 3."), or with no answer at all, the model having
+    /// stopped after its reasoning or a tool call. A finished short answer gets the button too, which does nothing until
+    /// pressed; unlike running the turn on its own, it can't write what the user hasn't asked for (ChatAgain,
+    /// 2026-12-10). A stopped turn needs it most: Qwen4 35B-A3B rewrote a chapter, reasoned to "Let me write that now."
+    /// and stopped, and Retry, the only button, would have rewritten it again.
+    internal static func offersContinue(turn: Int, in entries: [HostTranscript.Entry]) -> Bool {
+        guard let last = entries.last(where: { $0.turn == turn }) else { return false }
+        switch last.content {
+        case .assistant(let text):
+            let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !line.isEmpty && line.count <= shortReply && !line.hasSuffix("?") && !line.hasSuffix("？")
+        case .reasoning, .toolCall: return true
+        default: return false
+        }
+    }
+
+    /// What the turn's tools changed, a step each ("Edited story_draft.md"): calls that ran and weren't rated as only
+    /// reading. A call with no rating counts, as `EmptyReply.changedSomething` counts it. Retry runs the turn again
+    /// without undoing these, so it asks first.
+    internal static func changes(turn: Int, in entries: [HostTranscript.Entry]) -> [String] {
+        entries.filter { $0.turn == turn }.reduce(into: [String]()) { steps, entry in
+            guard case .toolCall(let record) = entry.content, record.state == .finished, record.impact != .read,
+                  !ChatToolCallText.didFail(record) else { return }
+            let step = ChatToolCallText.plain(record).done
+            if !steps.contains(step) { steps.append(step) }
+        }
     }
 }
 
@@ -402,8 +478,13 @@ private struct ChatTurnFooter<Extras: View>: View {
     let context: ChatReplyContext
     let developer: Bool
     let showsChip: Bool
+    /// Continue under the last reply (`ChatReplyContext.offersContinue`).
+    var offersContinue = false
+    /// What the last turn changed (`ChatReplyContext.changes`); Retry asks first when there's any.
+    var changes: [String] = []
     let extras: (ChatReplyContext) -> Extras
     @State private var hovering = false
+    @State private var confirmingRetry = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -423,7 +504,12 @@ private struct ChatTurnFooter<Extras: View>: View {
             HStack(spacing: 12) {
                 if !context.text.isEmpty { ChatCopyButton(text: context.text).opacity(context.isLast || hovering ? 1 : 0) }
                 if context.isLast, controller.canRegenerate {
-                    ChatReplyActionButton(systemImage: "arrow.clockwise", help: "Retry") { controller.regenerate() }
+                    if offersContinue {
+                        ChatReplyActionButton(systemImage: "arrow.right.circle", help: "Continue") { controller.send(ChatReplyContext.continueMessage, attachments: []) }
+                    }
+                    ChatReplyActionButton(systemImage: "arrow.clockwise", help: "Retry") {
+                        if changes.isEmpty { controller.regenerate() } else { confirmingRetry = true }
+                    }
                     ChatReplyActionButton(systemImage: "pencil", help: "Edit your message") { controller.editLast() }
                 }
                 if showsChip, let info = context.info { ToolChoiceChip(info: info, developer: developer) }
@@ -432,6 +518,15 @@ private struct ChatTurnFooter<Extras: View>: View {
             }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+            .confirmationDialog("Retry this reply?", isPresented: $confirmingRetry) {
+                if offersContinue {
+                    Button("Continue Instead") { controller.send(ChatReplyContext.continueMessage, attachments: []) }
+                }
+                Button("Retry Anyway") { controller.regenerate() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(ChatReplyContext.retryWarning(changes))
+            }
         }
     }
 }
@@ -782,7 +877,11 @@ private struct ChatPlainToolRow<Widget: View>: View {
                         Image(systemName: "nosign")
                         Text("Not run: " + ChatToolCallText.lowercasedFirst(label.doing))
                     }
-                } else if case .failed? = records.last?.state {
+                } else if let last = records.last, ChatToolCallText.didFail(last) {
+                    // A built-in tool reports a failure as its result ("Error: …") rather than failing the call: it read
+                    // "Found your location" when no location was found (ChatAgain, 2026-11-25). Such a failure the model
+                    // fixed in the turn reads as one too: an edit whose quote missed by a blank line, redone at once, read
+                    // "Something went wrong while using Files" twice (ChatAgain, 2026-12-10).
                     switch failure {
                     case .recovered:
                         Image(systemName: "arrow.uturn.right")
@@ -797,11 +896,6 @@ private struct ChatPlainToolRow<Widget: View>: View {
                 } else if records.contains(where: { if case .denied = $0.state { true } else { false } }) {
                     Image(systemName: "nosign")
                     Text("Not allowed: " + ChatToolCallText.lowercasedFirst(label.doing))
-                } else if let last = records.last, last.mcpResult == nil, last.output?.hasPrefix("Error:") == true {
-                    // A built-in tool reports a failure as its result ("Error: …") rather than failing the call: it read
-                    // "Found your location" when no location was found (ChatAgain, 2026-11-25).
-                    Image(systemName: "exclamationmark.circle")
-                    Text("Something went wrong while " + ChatToolCallText.lowercasedFirst(label.doing))
                 } else {
                     Text(label.done)
                 }
@@ -881,7 +975,15 @@ enum ChatToolCallText {
         case "writeDocument", "writeWorkspaceFile": return pair("Saving \(file ?? "a file")", "Saved \(file ?? "a file")")
         case "editWorkspaceFile", "applyPatch": return pair("Editing \(file ?? "a file")", "Edited \(file ?? "a file")")
         case "deleteWorkspaceFile": return pair("Deleting \(file ?? "a file")", "Deleted \(file ?? "a file")")
-        case "listWorkspaceFiles", "workspaceTree": return pair("Looking at your files", "Looked at your files")
+        case "readFile": return pair("Reading \(file ?? "a file")", "Read \(file ?? "a file")")
+        case "writeFile": return pair("Saving \(file ?? "a file")", "Saved \(file ?? "a file")")
+        case "editFile": return pair("Editing \(file ?? "a file")", "Edited \(file ?? "a file")")
+        case "deleteFile": return pair("Deleting \(file ?? "a file")", "Deleted \(file ?? "a file")")
+        case "copyFile":
+            let from = argument("fromPath", of: record).map { ($0 as NSString).lastPathComponent }.flatMap { $0.isEmpty ? nil : $0 }
+            return pair("Copying \(from ?? "a file")", "Copied \(from ?? "a file")")
+        case "searchFiles": return pair("Searching your files", "Searched your files")
+        case "listFiles", "listWorkspaceFiles", "workspaceTree": return pair("Looking at your files", "Looked at your files")
         case "searchWorkspace": return pair("Searching your files", "Searched your files")
         case "fetchWebPage", "readWebPage", "searchWebPage":
             let what = host ?? "a web page"
@@ -897,11 +999,27 @@ enum ChatToolCallText {
 
     static func lowercasedFirst(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
 
-    /// A string argument of the call, for its file or page.
+    /// A built-in tool's failure given as its result ("Error: …") rather than as a failed call.
+    static func reportedError(_ record: ToolCallRecord) -> Bool {
+        record.state == .finished && record.mcpResult == nil && record.output?.hasPrefix("Error:") == true
+    }
+
+    /// The call failed, either way, and not by being refused before it ran ("Not run: …", said as such).
+    static func didFail(_ record: ToolCallRecord) -> Bool {
+        if case .failed(let reason) = record.state { return !reason.hasPrefix("Not run:") }
+        return reportedError(record)
+    }
+
+    /// A string argument of the call, for its file or page. A saved chat keeps only the arguments' JSON
+    /// (`argumentsDescription`): a reopened chat's file calls read "Saved a file" without it.
     private static func argument(_ key: String, of record: ToolCallRecord) -> String? {
-        guard case .structure(let properties, _)? = record.arguments?.kind, case .string(let value)? = properties[key]?.kind
-        else { return nil }
-        return value
+        if case .structure(let properties, _)? = record.arguments?.kind {
+            guard case .string(let value)? = properties[key]?.kind else { return nil }
+            return value
+        }
+        guard let data = record.argumentsDescription.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return object[key] as? String
     }
 
     /// A source's name for a call saved before its record kept one, without reading live server state.

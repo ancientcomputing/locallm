@@ -40,6 +40,14 @@ lists every API addition.
   accepts it, and rewritten resource text asks first. The accepted list is saved with the rest of the server's state, so a
   change made while your app was closed is caught on the next connect: [Servers: trust, approval and
   drift](security-guide-for-hosts.md#4-servers-trust-approval-and-drift).
+- **Tool calls that change something run one at a time.** When a model asks for several at once, they run in the order
+  they arrive, so two edits to one file can't overwrite each other. Calls that only read still run side by side, as do
+  MCP tools their server labels read-only. If you write your own read-only `Tool`, conform it to `ConcurrentTool`, or
+  its calls may wait their turn: "On several calls at once" in [the MCP guide](mcp-guide.md).
+- **The permission card leaves the decision to macOS** (only if you use Components' chat views). Before macOS's own
+  request it has one button, Continue, and Don't Allow is final: the message is sent again without that access. App
+  Review asks for this (5.1.1(iv)), so check any permission screen of your own too: [What happens when a call is
+  refused?](security-guide-for-hosts.md#what-happens-when-a-call-is-refused).
 
 The 3.1 additions to the chat core, Components' chat views and the tools package are listed in the
 [CHANGELOG](../CHANGELOG.md) and [the reference](reference.md); each library's README covers its new pieces.
@@ -70,8 +78,8 @@ Upgrading from 2.x? [Migrating to 3.0](migrating-to-3.0.md) lists what to change
 > [`model-switch`](../examples/model-switch/) show the multi-binary shapes below.
 
 The simplest way to add the SDK is by URL: the [locallm repo](https://github.com/ancientcomputing/locallm) is a Swift package. In an Xcode project choose
-File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.1.0-RC`, and pick the libraries you use; in a
-`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-RC")` and
+File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.1.0-GA`, and pick the libraries you use; in a
+`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-GA")` and
 `.product(name: "LocalLMLabSDKCore", package: "locallm")`. [The quickstart](quickstart.md#1-add-the-sdk) has the steps and explains why it is a branch.
 
 To pin the exact files yourself instead: `LocalLMLabSDKCore` ships as a `Core.xcframework` binary, published as a GitHub Release asset on

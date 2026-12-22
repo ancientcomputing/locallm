@@ -1530,6 +1530,9 @@ struct CallImpact: Sendable, Equatable {
     init(_ impact: ToolImpact, _ reason: String)
 }
 protocol OutboundTool: Tool { var sendsDataOut: Bool { get } }   // can send data off the Mac (MCP tools always count)
+protocol ConcurrentTool: Tool {                                  // 3.1: calls that may run beside others though not rated .read
+    func runsConcurrently(for arguments: GeneratedContent) -> Bool
+}
 protocol ArgumentCheckedTool: Tool {                             // refuses impossible arguments before anyone is asked
     func argumentRefusal(for arguments: GeneratedContent) -> String?   // what to tell the model instead; nil = fine
 }
@@ -1559,6 +1562,11 @@ protocol TargetResolvingTool: Tool {   // 3.1: a tool that changes items it find
 `OutboundTool`: when a call to such a tool carries a long run of text from something the model read, the confirmation
 says so; with `asksBeforeSendingReadContent` on (below) the call always asks. `ArgumentCheckedTool`: the refusal is
 counted as a failed call, not a denial.
+
+`ConcurrentTool`: a session runs calls that change something one at a time, and an MCP tool counts as a change until its
+server is trusted. `MCPTool` and `FileBackedTool` conform, so a tool its server labels read-only (`readOnlyHint`) runs
+beside others whatever the trust; a `saveAs` call waits its turn. It affects timing only: impact, confirmation and policy
+don't change. Conform your own `Tool` type if it proxies MCP calls.
 
 `ToolStatusTextProviding` (3.1): the SDK keeps the text with the call's record, so a chat view shows it, also after a
 reopen. Without it a view uses its own wording. `TargetResolvingTool` (3.1): for a call the user is asked about, the
@@ -2471,7 +2479,7 @@ enum PermissionAsking: Sendable, Equatable {               // LocalLMLabSession.
     case everyChosenPlugin   // before the message, for every chosen plug-in (the 2.x behaviour)
 }
 
-struct PermissionProblem: Equatable, Sendable {            // ChatCard.problem: why Allow Access… didn't give working access
+struct PermissionProblem: Equatable, Sendable {            // ChatCard.problem: why Continue didn't give working access
     var text: String
     var offersTryAgain: Bool                               // Try Again asks macOS again
     var offersSystemSettings: Bool                         // open the Privacy & Security pane
@@ -3980,11 +3988,12 @@ struct FileBackedTool: Tool {             // impact .mutate; an OriginTaggedTool
     // longer raw result is cut with a notice to use saveAs (nil: never cut). followUp: how the model should process
     // the saved file, woven into the description and the notice (a host with the SQL tools passes e.g. "load it with
     // loadTable and query it with sqlQuery"). invoke: runs the wrapped tool with the saveAs-stripped arguments and
-    // returns its full, untruncated result.
+    // returns its full, untruncated result. invokeOnlyReads (3.1): the wrapped tool only reads, so calls without saveAs may
+    // run beside others (ConcurrentTool); the impact rating stays .mutate.
     init(name: String, description: String, argumentsJSONSchema: Data, root: URL, previewCharacters: Int = 600,
          inlineCharacterLimit: Int? = nil, origin: ToolOrigin = .host,
          followUp: String = "read it back a window at a time with readFileRange", saveAsPolicy: SaveAsPolicy = .default,
-         invoke: @escaping @Sendable (GeneratedContent) async -> String) throws
+         invokeOnlyReads: Bool = false, invoke: @escaping @Sendable (GeneratedContent) async -> String) throws
     func call(arguments: GeneratedContent) async throws -> String
     // An MCP tool wrapped this way (MCPFileBackedOutput, in the MCP client section, does the same per server)
     static func mcp(descriptor: MCPToolDescriptor, manager: MCPServerManager, root: URL, previewCharacters: Int = 600,
@@ -4324,12 +4333,12 @@ has dealt with it.
     func complete(_ card: ChatCard, notice: String?, resend: Bool = false)   // an app-handled card done (an added workspace),
                                                        // with a notice after it; 3.1 resend: send the card's message now
     func dismiss(_ card: ChatCard)                     // removes it
-    func decline(_ card: ChatCard)                     // Don't Allow / Not Now: a card that stopped its message sends it without what it asked for
+    func decline(_ card: ChatCard)                     // Not Now, or OK on a refused permission: a card that stopped its message sends it without what it asked for
     func sendAsMessage(_ card: ChatCard)               // add-source / add-workspace card made from a message: send that message as written
     func choose(_ option: SelectableTool, on card: ChatCard)   // clarify: the pick is offered on the next turn (same message)
     func checkServer(_ card: ChatCard)                 // suggest-server: a follow-up turn with the server's suggested tools pinned
     func signIn(_ card: ChatCard) async                // the server's own sign-in; the message runs again once signed in
-    func allow(_ card: ChatCard) async                 // permission: the system prompt; resends only once the access works, else sets card.problem
+    func allow(_ card: ChatCard) async                 // permission (Continue): the system prompt; resends once the access works, or without it on Don't Allow; else sets card.problem
     func isGranted(_ card: ChatCard) -> Bool           // macOS has granted everything a permission card asks for
     func refreshPermissionCards(resend: Bool = true)   // marks granted cards done (call when the app becomes active); waits for a running turn
     func openSystemSettings(for card: ChatCard)        // the Privacy & Security pane of the first access still missing
@@ -6329,7 +6338,7 @@ struct SignInCardView: View {         // .signIn; domain: whose sign-in page it 
     init(name: String, domain: String, signIn: @escaping () -> Void, dismiss: @escaping () -> Void)
 }
 struct PermissionCardView: View {     // .permission. granted: nil while waiting, then whether macOS granted it;
-                                      // problem: why Allow didn't work, with Try Again (allow) and openSettings
+                                      // problem: why there's no access, with openSettings, and Try Again (allow) when asking again can help
     init(name: String, missing: Set<PluginPermission>, granted: Bool? = nil, problem: PermissionProblem? = nil,
          allow: @escaping () -> Void, openSettings: (() -> Void)? = nil, dismiss: @escaping () -> Void)
 }
@@ -6356,8 +6365,10 @@ struct ServerSuggestionView: View {   // .suggestServer: "GitHub could help with
     init(name: String, checking: Bool, check: @escaping () -> Void, dismiss: @escaping () -> Void)
 }
 struct EmptyReplyCardView: View {     // .emptyReply: its note; retry nil hides Retry
-    // 3.1 kept: what a stopped reply had written (EmptyReply.kept), shown folded as plain text; keptCharacters: its length
-    init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, dismiss: @escaping () -> Void)
+    // 3.1 kept: what a stopped reply had written (EmptyReply.kept), shown folded as plain text; keptCharacters: its length.
+    // 3.1 carryOn: a Continue button, for a reply that stopped partway; the turn stays as it ran
+    init(_ text: String, kept: String? = nil, keptCharacters: Int = 0, retry: (() -> Void)?, carryOn: (() -> Void)? = nil,
+         dismiss: @escaping () -> Void)
 }
 struct ChatNoticeView: View {         // .notice: something done ("Brevo added: 12 tools")
     init(_ text: String, dismiss: @escaping () -> Void)

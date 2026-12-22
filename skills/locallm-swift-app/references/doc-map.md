@@ -30,8 +30,8 @@ Use these local files as the source of truth while working in this repository.
 ## When the repo is not on disk
 
 These paths are relative to the SDK repo. If the developer's project does not have it (or does not add it as an extra
-directory), read the same files from the `3.1.0-RC` branch instead:
-`https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-RC/<path>`, for example `.../docs/api-surface.md`,
+directory), read the same files from the `3.1.0-GA` branch instead:
+`https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-GA/<path>`, for example `.../docs/api-surface.md`,
 `.../docs/tool-authorizer.md` and `.../examples/mcp-chat/Sources/...`. `AGENTS.md` at the repo root lists the rules that are
 easy to get wrong in 3.0.
 

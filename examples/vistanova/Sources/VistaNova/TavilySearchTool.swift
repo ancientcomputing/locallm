@@ -47,3 +47,9 @@ struct TavilySearchTool: Tool {
         }
     }
 }
+
+/// Searches only read, so several asked for at once run side by side. The SDK's own `MCPTool` says this from the server's
+/// read-only label; a hand-written tool says it itself, or its calls wait for each other as changes do.
+extension TavilySearchTool: ConcurrentTool {
+    func runsConcurrently(for arguments: GeneratedContent) -> Bool { true }
+}

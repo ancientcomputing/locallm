@@ -36,8 +36,8 @@ Try:
 - "Add my colleague Sam Lee, 415-555-0199"
 - "When am I free tomorrow for an hour?"
 
-The first time a message needs Calendar, Reminders or Contacts, the app asks; allow it and the message is sent
-again. Changes wait for your yes. The app writes to your real calendar, reminders and contacts.
+The first time a message needs Calendar, Reminders or Contacts, macOS asks, and you choose
+there; the message is then sent again, with the access or without it. Changes wait for your yes. The app writes to your real calendar, reminders and contacts.
 
 For a quick check from the terminal, `--ask "message"` sends one message, prints what happened and quits; changes
 are declined unless you add `--allow-changes`:

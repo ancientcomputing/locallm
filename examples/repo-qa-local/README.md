@@ -63,7 +63,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ```
 
 Skip it if `xcode-select -p` already points at Xcode 27 (adjust the path if yours lives elsewhere). Leaves your system default alone; lasts only for the current terminal. `Package.swift` builds
-against SDK `3.1.0-RC` (its `defaultSDKVersion`) with no further setup — it links **two** binaries,
+against SDK `3.1.0-GA` (its `defaultSDKVersion`) with no further setup — it links **two** binaries,
 `LocalLMLabSDKCore.xcframework` and `LocalLMLabSDKInference.xcframework` (the MLX runtime), from
 that one GitHub Release. `export LOCALLM_SDK_VERSION=<version>` to pin a different published
 release. **No Metal Toolchain needed** — the prebuilt Inference xcframework bundles the compiled
@@ -182,7 +182,7 @@ That's the point: the model layer is a swap-in, not a rewrite.
 ## Verified live
 
 ```
-model: mlx:mlx-community/Qwen3-8B-4bit  ·  SDK 3.1.0-RC
+model: mlx:mlx-community/Qwen3-8B-4bit  ·  SDK 3.1.0-GA
 pinned to 545dc42 (shipped with this example)
 Connecting to Deepwiki…
 Skipping read_wiki_contents: excluded by this example.

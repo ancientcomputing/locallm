@@ -185,7 +185,7 @@ MCP views in a full app, and [`examples/model-switch/`](../examples/model-switch
 ## Building
 
 This is a library, not an app — there's nothing to sign or package, just `swift build`/`swift
-test`. `Package.swift` builds against the SDK release named by its `defaultSDKVersion` (3.1.0-RC for
+test`. `Package.swift` builds against the SDK release named by its `defaultSDKVersion` (3.1.0-GA for
 this release), same as the example apps:
 
 ```bash

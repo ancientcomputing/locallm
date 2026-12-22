@@ -3100,7 +3100,7 @@ no authorizer would deny every search. Most of the interesting code is defensive
 model to have actually called the tool, or to have produced a usable shape. Links both
 `LocalLMLabSDKCore` and `LocalLMLabSDKInference`. Sandbox-free, ad-hoc signed (no entitlements).
 
-*`Sources/VistaNova/TavilySearchTool.swift` — the whole file, 33 lines of code (49 with comments).*
+*`Sources/VistaNova/TavilySearchTool.swift` — the whole file, 36 lines of code (54 with comments).*
 
 ```swift
 // A hand-written (Path B) wrapper around Tavily's tavily_search, replacing the auto-assembled
@@ -3151,6 +3151,12 @@ struct TavilySearchTool: Tool {
         case .failure(let error): return "tavily_search failed: \(error)"
         }
     }
+}
+
+/// Searches only read, so several asked for at once run side by side. The SDK's own `MCPTool` says this from the server's
+/// read-only label; a hand-written tool says it itself, or its calls wait for each other as changes do.
+extension TavilySearchTool: ConcurrentTool {
+    func runsConcurrently(for arguments: GeneratedContent) -> Bool { true }
 }
 ```
 
@@ -3396,7 +3402,7 @@ user's own first download, and this app only ever downloads the one model it pin
 which shows both. The parts with no SDK line but the most hard-won behavior are the defensive
 ones: the `session.events` watcher that rejects a turn where the tool was never called, the
 capability probe that decides between `@Generable` output and a text parser, and the guardrail-
-decline recovery. Path B (`TavilySearchTool`) costs 33 lines against `MCPTool`'s zero, and buys a
+decline recovery. Path B (`TavilySearchTool`) costs 36 lines against `MCPTool`'s zero, and buys a
 pinned `max_results` and the captured query.
 
 ## `examples/components-updates-demo`

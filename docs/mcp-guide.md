@@ -573,7 +573,7 @@ into a `LanguageModelSession` without picking the ones your prompt actually need
 over exactly this.
 
 **On trust, approval and changed tools** (new in 3.0): a server you add is **untrusted**. Every one of its tools counts as one that
-may change data, so a call asks first, and the server's own `readOnlyHint` and `destructiveHint` are ignored until you say otherwise.
+may change data, so a call asks first, and the server's own `readOnlyHint` and `destructiveHint` don't count toward that until you say otherwise.
 A session built with no authorizer fails closed, which refuses those calls (reads still run), so pass one that can ask:
 `ConfirmingToolAuthorizer` for an app with a UI, `AllowingToolAuthorizer` only where no one is there to ask and you accept the tools
 ([the tool authorizer](tool-authorizer.md)). Set trust and approval on the manager, and decide what happens when a server's tools
@@ -604,6 +604,19 @@ of who allowed what; `MCPDiagnostics` is the log for finding bugs, and its `MCP.
 account, with the table of what each kind of change does, is in
 [the security guide](security-guide-for-hosts.md#4-servers-trust-approval-and-drift); the short version for MCP is
 [MCP security in your app](https://thisbrain.ai/locallm/mcp-security.html).
+
+**On several calls at once** (new in 3.1): a model can ask for more than one tool in the same step. Calls that only read run side
+by side. Calls that may change something run one at a time, in the order they arrive, so two edits to one file can't overwrite each
+other. A tool its server labels `readOnlyHint` runs side by side with others even while the server is untrusted, so three searches
+take about as long as one; the label is used for timing only, and the call is still asked about as before. A tool with no label
+waits its turn. `MCPTool` and file-backed MCP tools do this for you. If you write your own `Tool` that calls a server, conform it to
+`ConcurrentTool` when it only reads:
+
+```swift
+extension DocsSearchTool: ConcurrentTool {
+    func runsConcurrently(for arguments: GeneratedContent) -> Bool { true }
+}
+```
 
 **On tool-calling from FoundationModels**: `MCPServerManager` itself hands you plain data
 (`MCPToolDescriptor`, `callTool`). To give a tool to a model, either let `makeSession` add the

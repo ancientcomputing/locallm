@@ -16,17 +16,12 @@ struct SDKRelease {
     let inferenceChecksum: String
 }
 
-let defaultSDKVersion = "3.1.0-RC"
+let defaultSDKVersion = "3.1.0-GA"
 
 let knownSDKReleases: [String: SDKRelease] = [
-    // The checksum is filled in when 3.1.0-GA is published (the `.sha256` next to the zip on that release).
-    "3.1.0-RC": SDKRelease(
-        inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-RC/LocalLMLabSDKInference-3.1.0-RC.xcframework.zip",
-        inferenceChecksum: "5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3"
-    ),
     "3.1.0-GA": SDKRelease(
         inferenceURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKInference-3.1.0-GA.xcframework.zip",
-        inferenceChecksum: ""
+        inferenceChecksum: "93c4d21284b611edba1fe02eb31f2a826e0aaff5fe755dcabc41255fcecaf267"
     ),
 ]
 
@@ -41,9 +36,6 @@ guard let sdk = knownSDKReleases[requested] else {
     error: Unknown LOCALLM_SDK_VERSION "\(requested)".
     Known versions: \(knownSDKReleases.keys.sorted().joined(separator: ", "))
     """)
-}
-guard !sdk.inferenceChecksum.isEmpty else {
-    failManifest("error: LocalLMLabSDKInference \(requested) isn't published yet; this example needs the SDK 3.1 or later.")
 }
 
 let package = Package(

@@ -277,9 +277,10 @@ The model is told, and the conversation carries on. A denied call comes back to 
   without asking, recorded as denied, and the model is told to answer without it.
 - **A held tool is named.** A tool waiting for the user's review of a change (see drift, §4) is left out of the turn, and the
   model is told it's waiting for review, so it doesn't say the tool is gone.
-- **Not Now keeps the message** (only if you use Components' chat views). If the app shows a card asking the user to grant a permission or sign in
-  (Components has these) before a message can be sent, "Not Now" sends the message without that tool
-  (`ChatController.decline`).
+- **A no keeps the message** (only if you use Components' chat views). When a message needs a sign-in and the user picks "Not Now", or
+  needs a macOS permission and the user picks "Don't Allow" in macOS's own request, the message is sent without that tool
+  (`ChatController.decline` and `allow`). The permission card before that request has one button, Continue: App Review
+  (5.1.1(iv)) doesn't accept a card that says "Allow" or offers to put the request off.
 
 ## 4. Servers: trust, approval and drift
 

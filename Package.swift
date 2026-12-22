@@ -4,9 +4,9 @@ import PackageDescription
 // The LocalLM SDK as one Swift package, so you can add it from this repository's URL.
 //
 // In Xcode: File > Add Package Dependencies, paste https://github.com/ancientcomputing/locallm, choose
-// "Branch" and type 3.1.0-RC, then pick the libraries your app uses. In a Package.swift:
+// "Branch" and type 3.1.0-GA, then pick the libraries your app uses. In a Package.swift:
 //
-//     .package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-RC")
+//     .package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-GA")
 //     .product(name: "LocalLMLabSDKCore", package: "locallm")
 //
 // What is in here:
@@ -26,7 +26,7 @@ import PackageDescription
 // its zips change and so do these checksums: update them here, in Components/Package.swift and in the examples
 // (scripts/check-root-package.sh checks that this file and Components/Package.swift agree).
 
-let release = "3.1.0-RC"
+let release = "3.1.0-GA"
 let releaseURL = "https://github.com/ancientcomputing/locallm/releases/download/v\(release)"
 
 let package = Package(
@@ -45,22 +45,22 @@ let package = Package(
         .binaryTarget(
             name: "LocalLMLabSDKCore",
             url: "\(releaseURL)/LocalLMLabSDKCore-\(release).xcframework.zip",
-            checksum: "a6efd9676a5d380f3776ad2ae2efa708b961531572142c47cd614febd1851796"
+            checksum: "8009048cc8e3f1a9545cb3b3ee8399c1a39f5a3f058fb0fa883d018421f62f5e"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKInference",
             url: "\(releaseURL)/LocalLMLabSDKInference-\(release).xcframework.zip",
-            checksum: "5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3"
+            checksum: "93c4d21284b611edba1fe02eb31f2a826e0aaff5fe755dcabc41255fcecaf267"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKRemote",
             url: "\(releaseURL)/LocalLMLabSDKRemote-\(release).xcframework.zip",
-            checksum: "c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a"
+            checksum: "21e78a707cf675d34f20c09ad76d684b41ee90596774f8bafd929b5c7b66ec4b"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKClaude",
             url: "\(releaseURL)/LocalLMLabSDKClaude-\(release).xcframework.zip",
-            checksum: "89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66"
+            checksum: "493c5ad05940d0e2c3819c61ec26b3a9d3be2a26335178a50e8798db58729a2d"
         ),
         .target(
             name: "LocalLMLabSDKComponents",
