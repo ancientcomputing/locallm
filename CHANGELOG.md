@@ -126,6 +126,11 @@ parameter; no declaration was removed.
   pinned; set `ToolMatchingOptions.writeDocumentBesideEditFile` to offer both as before. And lines of a text or
   Markdown file read with `readDocument` now count as read for the Files tools: `editFile` by line numbers, and
   `writeFile`'s rewrite when the read covered the whole file.
+- **Fixed: parallel changes to one file no longer lose one.** A session's tool calls that change something now run one
+  at a time, in the order they arrive; reads still run side by side. Before, a model that sent three `editFile` calls
+  to one file at once could lose a change: each read the file and wrote it back whole, and all three said "Edited".
+  The Files tools (`writeFile`, `editFile`, `deleteFile`, `copyFile`) and `writeDocument` also wait for each other
+  across sessions, so two chats can't overwrite each other's change. A call waiting for approval holds up no one.
 
 ### Long chats and generation
 
@@ -220,7 +225,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       94f9e7768ba0bac589d79893140c22cd1d30f5138ef4fb8d7b94c5d8fc895072
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       a6efd9676a5d380f3776ad2ae2efa708b961531572142c47cd614febd1851796
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a
