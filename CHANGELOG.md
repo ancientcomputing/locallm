@@ -120,6 +120,12 @@ parameter; no declaration was removed.
   file's last lines that ends in a line break the file doesn't have now matches there, and the file keeps its ending.
   When an edit quotes text an earlier edit in the same call replaced, the error now says they overlap. And `editFile`
   takes the file named inside the edits when every edit names the same one.
+- **One way to change a file.** The picker no longer offers the Documents plug-in's `writeDocument` beside the Files
+  plug-in's `editFile`: with both, a model that read a chapter could go round between rewriting the whole file and
+  editing it until the loop watch stopped it. `writeDocument` is still offered once the chat has called it, and when
+  pinned; set `ToolMatchingOptions.writeDocumentBesideEditFile` to offer both as before. And lines of a text or
+  Markdown file read with `readDocument` now count as read for the Files tools: `editFile` by line numbers, and
+  `writeFile`'s rewrite when the read covered the whole file.
 
 ### Long chats and generation
 
@@ -214,7 +220,7 @@ parameter; no declaration was removed.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       9eb648104da0d3315d14ad9f82c06a2046d89bf2e11b58d083f0fb03016f1002
+LocalLMLabSDKCore-3.1.0-RC.xcframework.zip       94f9e7768ba0bac589d79893140c22cd1d30f5138ef4fb8d7b94c5d8fc895072
 LocalLMLabSDKClaude-3.1.0-RC.xcframework.zip     89e1ec7186aaf8dc7e418fb6b28905f12cee64b9a535913825b8f116e8773c66
 LocalLMLabSDKInference-3.1.0-RC.xcframework.zip  5191773af8d418e3f09aeb12eacc964235547b887bc4f4ae55191800e3ba72d3
 LocalLMLabSDKRemote-3.1.0-RC.xcframework.zip     c57506596a10eb1be5295ac434ffada0c41b0e79171a116b88e322672868117a

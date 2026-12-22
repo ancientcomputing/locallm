@@ -3760,6 +3760,7 @@ public var dropAfterIdle: Duration
 public var dropIdleNamedAfter: Int?
 public var offersServersNamedInInstructions: Bool
 public static let wholeNamedServerLimit: Int
+public var writeDocumentBesideEditFile: Bool
 public init(maxTools: Int = 5, maxTokens: Int? = nil, sourceThreshold: Double = 0.7, toolThreshold: Double = 0.3, clarifyBelow: Double = 0.6, clarifyMargin: Double = 0.15, growOnly: Bool = true, alwaysOfferAppTools: Bool = true, keepCalledTools: Bool = true, offerBestToolOfFittingSource: Bool = true, followLinks: Bool = true, additionThreshold: Double? = 0.5, serversNeedNamingMidConversation: Bool = true, dropUnusedAfter: Int? = 6, dropFreelyBelowTokens: Int = 8_000, dropAfterIdle: Duration = .seconds(600), dropIdleNamedAfter: Int? = 2, wholePlugins: Bool = true, namesFromFolders: Bool = true, attachments: @escaping @Sendable (String) -> [UniformTypeIdentifiers::UTType] = { _ in [] })
 public enum ToolSelectors
 public static func matching(_ matcher: some ToolMatcher, options: ToolMatchingOptions = ToolMatchingOptions()) -> ToolSelector

@@ -2317,6 +2317,7 @@ struct ToolMatchingOptions: Sendable {
     var dropIdleNamedAfter: Int?            // a namedByRequests plug-in unused this many turns is dropped any time (2)
     var offersServersNamedInInstructions: Bool   // a server named in standingInstructions is offered every message (true)
     static let wholeNamedServerLimit: Int   // 12: a named server with at most this many tools comes whole, outside the budget
+    var writeDocumentBesideEditFile: Bool   // 3.1: offer Documents' writeDocument beside Files' editFile (false)
     init(maxTools: Int = 5, maxTokens: Int? = nil, sourceThreshold: Double = 0.7, toolThreshold: Double = 0.3,
          clarifyBelow: Double = 0.6, clarifyMargin: Double = 0.15, growOnly: Bool = true,
          alwaysOfferAppTools: Bool = true, keepCalledTools: Bool = true, offerBestToolOfFittingSource: Bool = true,
@@ -2332,6 +2333,8 @@ or the conversation is at most `dropFreelyBelowTokens`. App tools, pins, attachm
 are never dropped. `offersServersNamedInInstructions` is not an `init` parameter; set it on the value
 (`var o = ToolMatchingOptions(); o.offersServersNamedInInstructions = false`). A named server with more than
 `wholeNamedServerLimit` tools counts as named in the message: it fits, and the matcher picks among its tools.
+`writeDocumentBesideEditFile` isn't one either: off, `writeDocument` is left out of a turn that offers `editFile`,
+unless the chat has called it or it's pinned, so a model has one way to change a file.
 
 ### What a turn got: `ToolPreparation`, `ToolSelectionExplanation`, `ToolHistory`
 
@@ -3536,7 +3539,7 @@ struct DocumentOutlineTool: Tool {        // impact .read; a document one read w
     let name = "documentOutline"
     struct Arguments { var path: String; init(path: String) }
 }
-struct ReadDocumentTool: Tool {           // impact .read
+struct ReadDocumentTool: Tool {           // impact .read; 3.1: a text or Markdown file's lines read here count for editFile
     let name = "readDocument"
     static let maxLines: Int              // 400: one read returns at most this many lines...
     static let maxCharacters: Int         // ...or 8,000 characters, whichever comes first
