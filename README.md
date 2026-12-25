@@ -9,6 +9,11 @@ and the project site is [thisbrain.ai/locallm](https://thisbrain.ai/locallm/).
 model also runs on macOS 26; open-weight, hosted and Private Cloud Compute models need macOS 27. The first chat needs no
 account or key.
 
+> **3.1.1-GA is out.** [3.1.1-GA](https://github.com/ancientcomputing/locallm/releases/tag/v3.1.1-GA) is 3.1.0-GA with one bug
+> fix: Qwen3.8 27B asking for more tools in a chat's first reply no longer breaks that chat. If your app runs Qwen3.8 27B, use it.
+> This branch still builds with 3.1.0-GA. To build with 3.1.1-GA, use your own copy of this repo and, in `Package.swift`, set
+> `release` to `3.1.1-GA` and replace the four checksums with the ones on the release page. Nothing in your code changes.
+
 > **A new name.** From 3.0 this is the **LocalLM SDK**; it was the LocalLM Lab SDK. LocalLM Lab is the Mac app built on it.
 > Nothing in your code changes: the modules, products and release files keep their names (`LocalLMLabSDKCore`,
 > `LocalLMLabSDKInference`, …), and so does the API (`LocalLMLab`, `lab.makeSession`).
