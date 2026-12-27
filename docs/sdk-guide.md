@@ -525,6 +525,35 @@ sign-in cards, saved conversations (`ConversationStore`), and a summary the mode
 (`ChatConfiguration`, `ChatSetup`, `ChatPlugins`). Start from `examples/mcp-chat` to see the pieces by hand, and use
 the controller when you want them assembled. `hostTranscript` stays the source for what is on screen.
 
+**Pictures (3.2).** An attached picture goes to any model that sees it: Apple's, a local vision model, Claude, or a hosted model.
+`ChatSetup.images` decides:
+
+| `ChatSetup.images` | What happens to an attached picture |
+|---|---|
+| `.automatic` (the default) | Sent to the model if it sees; otherwise the model gets its text from `ImagesPlugin`'s `readImageText` tool |
+| `.toModel` | Always sent as a picture. A model that doesn't see fails the turn |
+| `.readText` | Never sent as a picture. The model gets only its text, from the same tool |
+
+**With a hosted model, `.automatic` sends the picture off the Mac.** Before the first one goes, tell the user where. This says
+whether it will be sent:
+
+```swift
+if setup.sendsImages(to: modelID, models: lab.models) { /* the picture itself will be sent */ }
+```
+
+A session you build without `ChatSetup` sends pictures only after you set `session.sendsImagesToModel = true`. More for
+[local models](local-models-mlx.md#pictures-on-a-local-model-32) and [online providers](remote-providers.md).
+
+**Long chats (3.2).** A summary leaves out most details. Set `memory` on the chat's configuration, and once the chat has been
+summarized the model can search its own earlier turns and open one:
+
+```swift
+configuration.memory = ChatMemoryOptions()   // off by default; both tools only read this chat's own record
+```
+
+Put rules that must hold for the whole chat ("always answer in French") in `ChatSetup.standingInstructions`, which is read on
+every message, because a summary can lose them. Details: [Searching a compacted chat](reference.md#searching-a-compacted-chat-32).
+
 **Reopening a conversation.** Save both halves and restore both:
 
 ```swift
@@ -665,8 +694,12 @@ instead of 15.
 
 - **On by default** for local (MLX) models, memory only, within a budget sized to the Mac (about 14 GB on a 64 GB
   Mac, about 3 GB on a 24 GB one). Verified families (Qwen3.5/3.8, Qwen3, Qwen3 MoE, Llama, Nemotron 3.5, and since 3.1
-  Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary Bonsai 2.5, LFM3 and LFM2.5) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds, once per model version per Mac), and a
-  model whose memory can't be saved and rewound is reported as not supported and runs normally.
+  Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary Bonsai 2.5, LFM3 and LFM2.5, and since 3.2 Muse Glimmer, Mistral 5 Nano,
+  Dory 2.0, Spark X2.6 and Qwen3.8-Flash-Next) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds,
+  once per model version per Mac), and a model whose memory can't be saved and rewound is reported as not supported and runs normally.
+- **It holds pictures (3.2)** on [the models checked with them](local-models-mlx.md#pictures-on-a-local-model-32). With 12 pages
+  attached, the next turn's first word came after 0.4 seconds instead of 10.9 on Muse Glimmer 1.5 (M5 Max). On any other vision
+  model, a chat with a picture is read whole on every message.
 - **It doesn't change answer quality.** A restore is bit-identical to a fresh read. Against a cache-off run, wording
   can differ slightly by rounding.
 - **It keeps memory in check.** It caps the memory MLX keeps for reuse, reads an oversized prompt in smaller pieces
@@ -687,8 +720,9 @@ The disk tier is encrypted (the key is in the Keychain), excluded from backups a
 `MLXPromptCacheDisk` (or `MLXModelProvider.clearPromptCache()`); the disk's `storedBytes` says how much it holds. It holds a model's working state from your users' conversations, so offer a way
 to clear it. `MLXPromptCacheStats` and `MLXMemoryPressure` report what the cache did.
 
-**In a chat app.** A turn gets slower, though never different, when the app uses a speed-helper model (it turns the
-cache off), changes the tool set, trims old messages, sends images, or the previous answer was very long. Short
+**In a chat app.** A turn gets slower, though never different, when the app uses a speed-helper model (`pairDraftModel`
+turns the cache off), changes the tool set, trims old messages, sends pictures to a model not checked with them, or the
+previous answer was very long. Short
 one-off requests also take memory now (about 330 MB each on Qwen3.8) and can evict a long chat sooner.
 [The prompt cache page](https://thisbrain.ai/locallm/prompt-cache.html) has the measurements.
 

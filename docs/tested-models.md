@@ -19,6 +19,10 @@
 > ([the SDK guide](sdk-guide.md#what-is-new-in-31)). Results for newer models go on the
 > [current list](https://thisbrain.ai/locallm/mlx-models.html), not here.
 
+> **Added in 3.2.** Muse Glimmer 30B and 1.5, Mistral 5 Nano, Dory 2.0, Spark X2.6 and Qwen3.8-Flash-Next were tested against
+> SDK 3.2 and are on the prompt cache's verified list. For models that take pictures, see
+> [Pictures on a local model](local-models-mlx.md#pictures-on-a-local-model-32).
+
 Applies to the **model layer** only (`LocalLMLabSDKInference` + `MLXModelProvider` — see
 [`sdk-guide.md`, "The model layer"](sdk-guide.md#the-model-layer-models-routing-and-sessions)). The
 example that exercises all of it is [`code-buddy`](../examples/code-buddy/), which defaults

@@ -16,6 +16,9 @@ first.
 | **Prompt** | The text given to a model to respond to: the user's message plus whatever else the app adds. |
 | **Prompt injection** | Hiding instructions in text a model will read (a web page, a file, a tool's result) so that the model follows them as if the user had written them. |
 | **Prompt cache** (also **KV cache**) | Saved work that lets a model on the Mac skip re-reading a conversation it has already read, so a follow-up reads only what is new. On by default in 3.0 for models running through MLX. |
+| **Vision model** | A model that can look at a picture, not only read text. The SDK sends an attached picture to one as a picture; any other model can be given only the picture's text. |
+| **Compaction** | Replacing the older part of a long chat with a summary the model writes, so the chat still fits the context window. Since 3.2 the model can also be allowed to search the turns that were summarized. |
+| **Sampling settings** (temperature, top-p, top-k) | Numbers that control how varied a model's wording is. Since 3.2, a local model uses its maker's recommended ones unless your app sets its own. Not the same as MCP *sampling*, below. |
 | **Token** | The unit a model reads and writes, roughly three-quarters of a word. Prompt length, cost and limits are counted in tokens. |
 | **Context window** | The most text, counted in tokens, that a model can take in at once. Every tool description an app sends uses part of it. |
 | **Apple Intelligence** | Apple's built-in AI features on the Mac. The SDK's `SystemModelProvider` uses its on-device model, which needs Apple Intelligence turned on. |
@@ -26,7 +29,7 @@ first.
 | **Route** | A name your app uses for "the model I want for this job", such as `.chat`. You point a route at a model once, and the rest of your code only names the route, so you can swap models later. |
 | **Residency** | Which models are loaded in memory right now. The SDK keeps a limited number resident and unloads others, because open-weight models are large. |
 | **Streaming** | Receiving a reply a piece at a time as the model writes it, instead of waiting for the whole answer. |
-| **Speculative decoding** (a *speed helper* or *draft model*) | A technique where a small model drafts words and the main model checks them, which can make replies faster. It turns the prompt cache off. |
+| **Speculative decoding** (a *speed helper* or *draft model*) | A technique where a small model drafts words and the main model checks them, which can make replies faster. A separate draft model turns the prompt cache off. |
 | **Adapter** (LoRA) | A small add-on file that changes how a downloaded model behaves, such as a style or a skill, without replacing the whole model. |
 | **Decision model** (Jev) | A model that answers a fixed question about some text (yes or no, one of several, a point on a scale) with a probability for each answer, instead of writing sentences. `lab.decide` asks them. |
 

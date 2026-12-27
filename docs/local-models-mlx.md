@@ -9,8 +9,11 @@ Running open-weight models on the Mac through `LocalLMLabSDKInference`: loading,
 > model with `capabilityProbe` (below).
 
 The prompt cache, which is on by default for these models since 3.0, is described in [the SDK guide](sdk-guide.md#the-prompt-cache-30).
-3.1 adds Gemma 4 (with its sliding-window layers), Qwen4 35B-A3B, Inkling 2 Mini and Ternary Bonsai 2.5 to the families
-it is verified on.
+It is verified on Qwen3, Qwen3.5 / 3.8, Llama and Nemotron 3.5; since 3.1 on Gemma 4, Qwen4 35B-A3B, Inkling 2 Mini, Ternary
+Bonsai 2.5, LFM3 and LFM2.5; and since 3.2 on Muse Glimmer, Mistral 5 Nano, Dory 2.0, Spark X2.6 and Qwen3.8-Flash-Next.
+
+New in 3.2: [pictures](#pictures-on-a-local-model-32), and [sampling and thinking levels](#sampling-and-thinking-32) that
+follow the model's maker.
 
 ## `MLXModelProvider` — run open-weight models locally (`LocalLMLabSDKInference`)
 
@@ -42,7 +45,7 @@ for try await event in mlx.download("mlx-community/Qwen3-8B-4bit") {
     if case .completed(let installed) = event { /* InstalledModel */ }
 }
 
-// A "Cancel" button: aborts the real transfer, not just this loop's iteration — the stream
+// A "Cancel" button (since 3.2 the next download picks up where this one stopped): aborts the real transfer, not just this loop's iteration — the stream
 // finishes by throwing (typically CancellationError) instead of yielding .completed. Equivalent
 // to cancelling the Task driving the `for try await` above, for callers not structured that way.
 mlx.cancelDownload("mlx-community/Qwen3-8B-4bit")
@@ -159,6 +162,67 @@ resolved to, whether that came from a pin or from tracking `main`. Pass an `MLXF
 If you would rather store it yourself, persist `(repoID, resolvedRevision)` anywhere that is **not**
 under the Hugging Face cache directory (`remove(_:)` deletes that whole directory, refs and all), and
 pass it back in `pinnedRevisions` before redownloading.
+
+## Pictures on a local model (3.2)
+
+> **Use it when** your users attach photos, screenshots or scans and you want a model on the Mac to look at them.
+
+**In a chat built with `ChatSetup` there is nothing to turn on.** With `images = .automatic`, the default, an attached picture
+goes to the model if it sees; otherwise the model gets the picture's text from `ImagesPlugin`'s `readImageText` tool, if your
+app registers that plug-in (a bundle of built-in tools). A session you build yourself sends pictures only
+after you set `session.sendsImagesToModel = true`; do that only for a model that sees, because another one throws.
+
+**Ask whether a model sees** before you offer an attach button. The answer comes from the downloaded files, without loading the
+model, so it is `false` for a model that isn't downloaded:
+
+```swift
+if let id = ModelID("mlx:\(repoID)"), lab.models.capabilities(for: id).contains(.vision) { showAttachPictures() }
+```
+
+- **Models checked with pictures:** Qwen3.8 27B, Qwen4 35B-A3B, Gemma 4 (E4B, 12B, 26B-A4B and 31B), Ternary Bonsai 2.5, Muse
+  Glimmer, Inkling 2 Mini, Mistral 5 Nano and Nemotron 3.5 Super. The prompt cache holds their pictures, so a follow-up doesn't
+  read the picture again. Other vision models that MLX can load get pictures too, but a chat with a picture is then read whole
+  on every message.
+- **Nemotron 3.5 Super's vision part is a download of its own.** Its MLX builds hold only the text model. Download the part like
+  a model, then pair the two; until it is downloaded, the model answers as text only:
+
+```swift
+mlx.pairVisionPart(MLXVisionPartSpec(repoID: visionPartRepo), with: superRepo)   // nil clears; takes effect at the next load
+```
+
+- **Size.** A picture is turned upright and scaled down to at most 1,536 pixels on its long side, never up. Crop to the part that
+  matters when small print has to be read.
+- **Large print on a flat background can lose characters.** Qwen3.8, Qwen4 and Ternary Bonsai 2.5 can drop digits or letters from
+  large print on one flat color, as on a slide or a screenshot, and the reply gives no sign of it. Check numbers that matter, or
+  use Gemma 4 E4B or 12B, which read our test signs right.
+- **Changing to a model that doesn't see** is safe: it is told a picture was there and that it can't see it.
+
+Text in a picture is outside content, like a web page's: [what the SDK does about it](security-guide-for-hosts.md).
+
+## Sampling and thinking (3.2)
+
+*Sampling* settings (temperature, top-p, top-k) control how varied a model's wording is. **A setting you leave unset follows
+the model's maker.** The SDK takes it from the model's own `generation_config.json`, then from
+the maker's published recommendation. When thinking is off, a maker's thinking-off settings come first: for Qwen, temperature 0.7,
+top-p 0.80, top-k 20 and a presence penalty of 1.5. Whatever you set in `SessionOptions` always wins, so set your own values if
+your app depends on them:
+
+```swift
+let session = try lab.makeSession(route: .local, tools: tools,
+                                  options: SessionOptions(effort: .low, temperature: 0.3))
+```
+
+**`effort` is graded on some models.** Three of the models added in 3.2 take a level, not only on and off:
+
+| Model | `.off` | `.low` | `.medium` | `.high` | `.xhigh`, `.max` | Not set |
+|---|---|---|---|---|---|---|
+| Muse Glimmer 1.5 | low | low | medium | high | xhigh | xhigh |
+| Mistral 5 Nano | low | low | high | high | max | high |
+| Dory 2.0 | off | lower | lower | full | full | lower |
+
+Muse Glimmer 1.5 and Mistral 5 Nano can't stop thinking altogether, so `.off` only makes it shorter. `thinkingBudget` caps the
+thinking instead, in tokens; it does nothing on Gemma 4, and on Inkling 2 Mini the model sometimes starts thinking again after
+the cap.
 
 ## Measuring and guarding a local model's turn — usage, speed, memory, limits
 

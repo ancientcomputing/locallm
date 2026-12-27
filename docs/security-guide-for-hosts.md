@@ -427,7 +427,9 @@ defense against prompt injection. Each item below covers a different way hostile
 - **Hidden text.** Page text a reader can't see — `display:none`, hidden classes, zero opacity, off-screen,
   clipped, `<template>` — is dropped before the model sees it.
 - **Images.** Text inside an image sent to the model is read (the SDK runs text recognition on the image) and
-  treated as content; until it has been read, a call that changes something asks.
+  treated as content; until it has been read, a call that changes something asks. Since 3.2 this matters for more models:
+  an attached picture now goes to any model that sees it, not only Apple's. `ChatSetup.images = .readText` sends only the
+  text.
 - **Links.** A link in a reply that came only from content the assistant read is marked and confirmed before it
   opens.
 - **A server asking for secrets.** An MCP *elicitation* (a server asking the user for input through the app) that
@@ -730,7 +732,9 @@ the host app's job, not the SDK's:
    server could use sampling to steer your model, and a steered model can carry what it read to another tool.
 7. **If you use hosted models, validate a `RemoteProviderConfig` once and never change its `baseURL`
    afterwards**, so a key can't be sent to an address nobody checked. A hosted provider receives the conversation:
-   store its key in the Keychain, and warn users before transcripts leave the Mac. *Why:* a provider's key goes to
+   store its key in the Keychain, and warn users before transcripts leave the Mac. Since 3.2 that includes attached
+   pictures, by default: say so before the first one is sent, or keep them on the Mac with
+   `ChatSetup.images = .readText`. A photo can show more than the user meant to share. *Why:* a provider's key goes to
    its base address, so an address changed after you checked it would receive the key.
 8. **Know what you leave on disk, and tell users** (§8).
 
@@ -757,6 +761,8 @@ Each item is a gap, followed by what it means for your app:
   reveals that it happened, and the per-turn page cap bounds it.
 - **Network from programs.** "Any network" can't exclude private addresses or a cloud provider's internal metadata addresses; that is the user's
   explicit choice per command or server. Tell users what "any network" means before they choose it.
+- **Text in a picture that text recognition can't read** (tiny print, or lettering drawn into the image) isn't seen by the
+  content checks, though the model may read it. The gate still applies to whatever the model then asks for.
 - **Text colored like its background** on a page can't be told apart from visible text. The gate still applies to whatever the model then asks for.
 - **`sandbox-exec`**, the macOS tool behind Seatbelt, is deprecated by Apple with no replacement announced; it works on macOS 27 and is checked
   each release. If your app depends on local programs, plan for this risk; there is nothing to move to yet.
