@@ -24,6 +24,118 @@ recompiling. A breaking change waits for 2.0. (Before RC.1, `1.0.0-beta.N` and e
 beta.4 → RC.1 changes that can break a build are listed under *Changed — breaking (pre-GA)* in the
 RC.1 entry, and each entry's own "Beta caveats" apply to the betas.)
 
+## 3.2.0 — GA — 2026-12-27
+
+Additive only: code that builds against 3.1 builds unchanged. One initializer, `RemoteModel.init`, gained a
+defaulted parameter; no declaration was removed. **Three things behave differently without a change in your code:** attached pictures go to more models, a
+local model's default sampling follows its maker, and OpenRouter models no longer count as taking pictures. Each is
+marked **Behavior** below.
+
+### Pictures
+
+- **Behavior: an attached picture now goes to any model that sees it.** `ChatSetup.images = .automatic`, the default, sent
+  pictures only to Apple's models. It now also sends them to MLX vision models, Claude, and the OpenAI and Anthropic
+  providers. **With a hosted model the picture leaves the Mac,** as the chat's text already does. To keep pictures on the
+  Mac, set `images = .readText`: only the text read in them is sent.
+- **What a model can do.** `ModelCapabilities.vision`, and `ModelProvider.capabilities(for:)` and
+  `ModelRegistry.capabilities(for:)`, which answer without running the model. The provider requirement has a default (empty,
+  "nothing known"), so your own providers build as they are; report `.vision` only if yours sends the picture on.
+  `ChatSetup.sendsImages(to:models:)` asks the provider that owns the model.
+- **Local models that see:** Qwen3.8 27B, Qwen4 35B-A3B, Gemma 4, Ternary Bonsai 2.5, Muse Glimmer, Inkling 2 Mini, Mistral 5
+  Nano, and Nemotron 3.5 Super with its vision part, a separate download (`MLXModelProvider.pairVisionPart(_:with:)`,
+  `MLXVisionPartSpec`).
+- **Hosted models:** `RemoteModel` takes `imageInput:`. Nil follows the provider's `.imageInput`.
+- **Behavior: the `openRouter` preset no longer declares `.imageInput`,** because OpenRouter also serves text-only models. Set
+  `RemoteModel(id:imageInput: true)` on the ones that see. `openAICompatible` never declared it.
+- **The prompt cache holds pictures** for the local models above, so a chat with a picture is no longer read whole on every
+  message. After 12 pages, the next turn's first word went from 10.9 s to 0.4 s on Muse Glimmer 1.5, and from 5.0 s to 0.16 s on
+  Qwen4 (M5 Max).
+- Pictures reach local models at up to 1,536 pixels on the long side. Before, they were shrunk to 512 x 512.
+- **Fixed: Gemma 4 could end the app on an M5** when a chat of 1,024 tokens or more had a picture.
+
+### Models
+
+- **The prompt cache is verified on** Muse Glimmer 30B and 1.5 30B, Mistral 5 Nano, Nemotron-Labs Dory 2.0, Spark X2.6 and
+  Qwen3.8-Flash-Next, so it is on for them straight away. Mistral 5 Nano, Dory 2.0 and Spark X2.5 / X2.6 are new architectures.
+- **Behavior: sampling follows the model's maker.** For a setting your app leaves unset, a local model uses its maker's
+  recommendation where its own files don't give one, and the maker's thinking-off settings when thinking is off (for Qwen,
+  temperature 0.7, top-p 0.80, top-k 20 and a presence penalty of 1.5). A value you set is used as before.
+- **Graded thinking** on Muse Glimmer 1.5, Mistral 5 Nano and Dory 2.0 through `SessionOptions.effort`. The first two have no off:
+  `.off` is their lowest level. Dory 2.0 thinks less by default; `.high` and up is its full thinking.
+- **More measured start points** in `CompactionPolicy.measured`: Mistral 5 Nano (860,000 on M5 and later, 384,000 on older
+  Macs), Nemotron 3.5 Super, Bolt and Lightning 8-bit, Qwen4 8-bit, both Muse Glimmers, Spark X2.6, Dory 2.0 and Cascade 3.
+- **Downloads run at the line's speed.** Files are fetched in ranges over several connections, and a stopped download picks up
+  where it was. Each file is still checked against its hash.
+- **Fixed: a checkpoint that leaves some of its layers unquantized** ended the app as it loaded. It now loads.
+- **Fixed: a `SessionOptions.prefillStepSize` of 1,024 or more could end the app on M5 Macs**, with a fatal error from
+  MLX. It happened on models with an attention head size of 256, Qwen3.8 and Gemma 4 among them: mlx-swift 0.33.0 reads
+  1,024 or more tokens at once there through a kernel that never compiles. 3.1 lowered the setting on Qwen4 alone. Every
+  model with that head size now reads at most 512 tokens a chunk, the SDK's default, on any Mac, and the change is logged
+  (subsystem `LocalLMLabSDKInference`, category `prefill`). Other head sizes keep the chunk you set. The default was never
+  affected.
+- `mlx-swift-lm` is pinned at `16014f4`.
+
+### Long chats
+
+- **A compacted chat can search its earlier turns.** Off by default. Set `ChatConfiguration.memory` (or
+  `LocalLMLabSession.chatMemory`) to a `ChatMemoryOptions`, and once the chat has been compacted the model is offered
+  `searchChat` and `readChatTurn`, which read this chat's own record. `ChatController.setMemory(_:)` turns it on or off in an
+  open chat. `ToolPreparation` gains `canSearchChat` and `chatMemoryNote`.
+- **Summaries on two models get extra care:** `CompactionPolicy.checksSummary` (checked before it's kept) and
+  `keepsSummaryFacts` (shortened without dropping facts first).
+- `SessionOptions.thinkingBudgetAnswerStart`: what the answer starts with when `thinkingBudget` closes the thinking.
+- Tools declared mid-chat stay where they were declared after a compaction on Nemotron 3.5 and Muse Glimmer, so the chat isn't
+  read again at each new pick.
+- **Fixed: a message sent right after Stop could be refused.** The SDK now waits for Apple's session to be free, up to 5 s.
+- **Fixed: a sound answer in Hindi or Korean could be stopped as broken words.** The check for writing that falls apart
+  counted a letter with its vowel sign, or a whole Korean syllable, as one letter, so ordinary words looked like short
+  pieces. It now counts the letters and signs as they're written. In every release since 3.1.0-RC.
+- **Fixed: a long list of figures could be stopped as a loop,** and an answer that ended by offering a next step ("attach the
+  file, and I'll check") could be taken for one that had stopped partway.
+
+### Known issues
+
+- **Qwen3.8, Qwen4 and Ternary Bonsai 2.5 can drop digits or letters from large print in a picture** when the background is one
+  flat color, as on a slide, a screenshot or a poster. The reply gives no sign of it. In our tests the same print on a textured
+  background, as in a photo, was read right. Check numbers that matter, or use Gemma 4 E4B or 12B, which read
+  our test signs right at every size tried (48 to 120 points).
+- **A compaction's summary can lose how the user asked for replies** ("always answer in French") on models whose summary is
+  written in a session of its own. Put standing instructions in `ChatSetup.standingInstructions`, which is read on every message.
+- **`thinkingBudget` does nothing on Gemma 4,** and on Inkling 2 Mini the model sometimes starts thinking again after the cap.
+
+`LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost` and `LocalLMLabSDKTools` have no API changes.
+[`docs/api-surface.md`](docs/api-surface.md) lists every public declaration.
+
+### Checksums (SHA-256)
+
+```
+LocalLMLabSDKCore-3.2.0-GA.xcframework.zip       cbf01ec4aa63ad1aacc83b9a5bdc6c1bb41bdc6e3b27bd63ebab4960b94dd938
+LocalLMLabSDKClaude-3.2.0-GA.xcframework.zip     811a8a734dfff3d0dd5841cb3669e936508d2d9ded00143777bb4043bf0810f4
+LocalLMLabSDKInference-3.2.0-GA.xcframework.zip  8106f327c7bc8ee728c9c8041eead059ca99554847ecabba727a05c14161b254
+LocalLMLabSDKRemote-3.2.0-GA.xcframework.zip     9c21c713282204886b86d08953c9f9221368e11403c9eef2d1f606bdfd1fb587
+```
+
+---
+
+## 3.1.1 — GA — 2026-12-25
+
+3.1.0 with one bug fix. No new features and no API changes. The fix is in `LocalLMLabSDKInference`; the other three were
+rebuilt so that all four carry one version. 3.2.0 has the fix too.
+
+- **Fixed: Qwen3.8 27B asking for more tools in a chat's first reply broke the chat.** That reply failed with "No user query
+  found in messages.", and so did every later message in the same chat.
+
+### Checksums (SHA-256)
+
+```
+LocalLMLabSDKCore-3.1.1-GA.xcframework.zip       a80f981a44a479587def207ab70bf299aa55bcee7f2124c63abd499e7cfd2494
+LocalLMLabSDKClaude-3.1.1-GA.xcframework.zip     6a843744de5b069bc8ef85a39a74b0b299398c5711793674bbe28a4d9a3d0f4b
+LocalLMLabSDKInference-3.1.1-GA.xcframework.zip  ba1100f71ba8ef2f4d2e659e7304c0642a65eec0780824e66bacaad821c27f7e
+LocalLMLabSDKRemote-3.1.1-GA.xcframework.zip     5ac3bb4e5ae54283c5bf2c396316eae8fd4413f8c905138ed1b2b4f123c1db3b
+```
+
+---
+
 ## 3.1.0 — GA — 2026-12-22
 
 Additive only: code that builds against 3.0.0 builds unchanged. Every declaration that changed gained a defaulted
@@ -203,10 +315,11 @@ parameter; no declaration was removed.
   thinking, Inkling's guards keeping a reply going, the prompt read in smaller chunks to fit memory, the prompt cache
   paused for memory pressure. Absent when none acted.
 - **`SessionOptions.prefillStepSize` is capped at 512 on Qwen4.** On M5 Macs, MLX 0.32.4 (mlx-swift 0.33.0) reads
-  a chunk of 1,024 or more tokens of Qwen4's sparse attention through a kernel that doesn't compile for head size 256
-  with a boolean mask, and the app stops with a fatal error. For Qwen4 a larger setting is now lowered to 512, the
-  SDK's default, and logged (subsystem `LocalLMLabSDKInference`, category `prefill`). Other models take any chunk
-  size, as before.
+  a chunk of 1,024 or more tokens of Qwen4's sparse attention through a kernel that doesn't compile for head size 256,
+  and the app stops with a fatal error. For Qwen4 a larger setting is now lowered to 512, the SDK's default, and logged
+  (subsystem `LocalLMLabSDKInference`, category `prefill`). Other models keep the chunk you set, but the same crash was
+  later found on those with head size 256, such as Qwen3.8 and Gemma 4: on 3.1, keep it at 512 or less for them. Fixed in
+  3.2.0.
 - **Fixed: the prompt cache's disk tier after a relaunch.** The first lookup after the app started waited only a tenth
   of a second for the disk tier's key from the Keychain, so a reopened chat could miss its saved cache and read the
   whole conversation again (135,000 tokens, 164 s to the first token). It now waits up to 3 s. A plaintext disk tier

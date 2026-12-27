@@ -29,7 +29,7 @@ struct SDKRelease {
 // `swift build` / CI, NOT inside Xcode), or edit `defaultSDKVersion` here. For a
 // release not listed, add its entry (URL + the `.sha256` next to the zip on the
 // GitHub release) or just replace the strings in place.
-let defaultSDKVersion = "3.1.0-GA"
+let defaultSDKVersion = "3.2.0-GA"
 
 let knownSDKReleases: [String: SDKRelease] = [
     "2.3.0-GA": SDKRelease(
@@ -47,6 +47,14 @@ let knownSDKReleases: [String: SDKRelease] = [
     "3.1.0-GA": SDKRelease(
         remoteURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKRemote-3.1.0-GA.xcframework.zip",
         remoteChecksum: "21e78a707cf675d34f20c09ad76d684b41ee90596774f8bafd929b5c7b66ec4b"
+    ),
+    "3.1.1-GA": SDKRelease(
+        remoteURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.1.1-GA/LocalLMLabSDKRemote-3.1.1-GA.xcframework.zip",
+        remoteChecksum: "5ac3bb4e5ae54283c5bf2c396316eae8fd4413f8c905138ed1b2b4f123c1db3b"
+    ),
+    "3.2.0-GA": SDKRelease(
+        remoteURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKRemote-3.2.0-GA.xcframework.zip",
+        remoteChecksum: "9c21c713282204886b86d08953c9f9221368e11403c9eef2d1f606bdfd1fb587"
     ),
 ]
 

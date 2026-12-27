@@ -115,7 +115,7 @@ struct LocalLMLabState: Codable, Sendable, Equatable {   // what lab.snapshot() 
 // ConnectorsFacade (lab.connectors): see SystemPermissions, under Connectors. WorkspaceFacade (lab.workspace): see
 // Filesystem workspace.
 
-enum LocalLMLabSDKVersion { static let current: String }   // the release, e.g. "3.1.0"
+enum LocalLMLabSDKVersion { static let current: String }   // the release, e.g. "3.2.0-GA"
 ```
 
 `lab.tools`, `dynamicTools:` and `includePlugins:` are covered in [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker); `lab.audit` in [Tool authority](#tool-authority-toolcallauthorizer-toolimpact-confirmation);
@@ -223,6 +223,7 @@ struct ModelCapabilities: OptionSet, Sendable, Hashable, Codable {
     static let toolCalling: ModelCapabilities
     static let guidedGeneration: ModelCapabilities
     static let reasoningToggle: ModelCapabilities    // effort: .off actually suppresses this model's thinking
+    static let vision: ModelCapabilities             // 3.2: takes images in the prompt and sees the pictures themselves
 }
 struct InstalledModel: Sendable, Hashable, Codable, Identifiable {   // weights on disk
     var id: ModelID
@@ -279,6 +280,8 @@ protocol ModelProvider: Sendable {
                      transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
                                                         // default: ignores options, calls the four-argument one
     func availability(for id: ModelID) -> ModelAvailability
+    func capabilities(for id: ModelID) -> ModelCapabilities   // 3.2: what's known without running it; default empty, which means
+                                                        // "nothing known", not "can't". Report .vision only if you send the picture on
     func prewarm(_ id: ModelID) async                   // default: no-op
     var advertisedModels: [ModelID] { get }             // for a picker; default []
     func turnArtifacts(in transcript: Transcript) -> TurnArtifacts   // server-tool activity + citations; default .none
@@ -420,7 +423,8 @@ struct RemoteModel: Sendable, Hashable, Codable, Identifiable {
     var id: String              // the id after the scheme — "gpt-5.5", "anthropic/claude-sonnet-4.6"
     var displayName: String     // defaults to id
     var contextWindow: Int?     // feeds ContextBudget
-    init(id: String, displayName: String? = nil, contextWindow: Int? = nil)
+    var imageInput: Bool?       // 3.2: whether this model takes pictures; nil: as the provider's .imageInput says
+    init(id: String, displayName: String? = nil, contextWindow: Int? = nil, imageInput: Bool? = nil)
 }
 struct RemoteResponseLimits: Sendable, Hashable {   // a custom endpoint is as untrusted as an MCP server
     var maxResponseBytes: Int             // one non-streaming response body — default 8 MB
@@ -494,6 +498,8 @@ struct MLXModelProvider: DownloadableModelProvider {
     func pairDraftModel(_ spec: SpeculativeDecodingSpec?, with baseRepoID: String)   // speed helper; nil clears
     func pairAdapter(_ spec: AdapterSpec?, with baseRepoID: String)                  // specialization patch; nil clears
     func pairMTPHead(_ spec: MTPDraftSpec?, with baseRepoID: String)                 // 3.1: the model's own MTP head; nil clears
+    func pairVisionPart(_ spec: MLXVisionPartSpec?, with baseRepoID: String)         // 3.2: the vision part of a text-only build, so it sees
+                                                                                     // pictures; text only until it's downloaded; nil clears
     func setPromptLookup(_ spec: PromptLookupSpec?, for baseRepoID: String)          // 3.1: drafts copied from the prompt; nil: off
 
     // the window and the turn — 3.1
@@ -564,6 +570,10 @@ base repo. A paired head wins over a speed-helper model, and a head the SDK reco
 struct MTPDraftSpec: Sendable, Equatable {        // 3.1
     var headRepoID: String                         // the head's repo; download it first
     init(headRepoID: String)
+}
+struct MLXVisionPartSpec: Sendable, Equatable {   // 3.2
+    var repoID: String                             // the vision part's repo; download it first
+    init(repoID: String)
 }
 struct PromptLookupSpec: Sendable, Equatable {    // 3.1; Qwen3.5 / Qwen3.8 and Gemma 4, others ignore it
     var maxDraftTokens: Int                        // words proposed per round
@@ -916,11 +926,13 @@ struct SessionOptions: Sendable, Equatable {
     var repetitionPenalty: Double?       // MLX only; nil = disabled — the loop/repeat fix
     var repetitionContextSize: Int?      // MLX only — how far back repetitionPenalty looks
     var prefillStepSize: Int?            // MLX only — prefill chunk size; time-to-first-token, not output text.
-                                         // Lowered to 512 for Qwen4 (see the CHANGELOG, 3.1)
+                                         // Lowered to 512 at attention head size 256: Qwen3.8, Qwen4, Gemma 4… (CHANGELOG, 3.2)
     var maxModelCallsPerTurn: Int?       // MLX only — nil: the provider's (16); Int.max: no limit
     var bypassPromptCache: Bool          // read every prompt in full and keep nothing (a benchmark); default false
     var thinkingBudget: Int?             // 3.1, MLX only — the most tokens a reply thinks before it moves to its answer,
                                          // without changing the prompt; nil: no cap. Not an init parameter: set it on the value
+    var thinkingBudgetAnswerStart: String?   // 3.2, MLX only — what the answer starts with when thinkingBudget closes the
+                                         // thinking; nil: as the model likes. Not an init parameter either
     init(webSearch: Bool = false, webSearchMaxUses: Int? = nil, webSearchAllowedDomains: [String] = [],
          webSearchBlockedDomains: [String] = [], effort: Effort? = nil, temperature: Double? = nil,
          topP: Double? = nil, maxOutputTokens: Int? = nil, userLocation: UserLocation? = nil,
@@ -1004,7 +1016,8 @@ struct MLXPromptCache: Sendable, Equatable {
     static let verifiedModelTypes: Set<String>   // config.json model_types checked live: qwen3_5, qwen3, qwen3_moe,
                                                  // llama, nemotron_h, nemotron_h_puzzle; 3.1 adds gemma4, gemma4_text,
                                                  // gemma4_unified, inkling2_loop, prism_hadamard_qwen35, qwen4_moe,
-                                                 // lfm3, lfm2_moe
+                                                 // lfm3, lfm2_moe; 3.2 adds qwen4_exp, muse_glimmer, spark2_5, dory2,
+                                                 // mistral_large5
     static let defaultBudgetFraction: Double     // 0.25 of the GPU limit, capped at half the headroom the weights leave
 }
 enum MLXPromptCacheStorage: Sendable, Equatable {
@@ -2359,6 +2372,8 @@ struct ToolPreparation: Sendable, Equatable {
     var attachments: [URL]
     var calledLastTurn: Set<String>                        // tool names the previous turn called
     var canRequestTools: Bool                              // the turn offers requestTools
+    var canSearchChat: Bool                                // 3.2: the turn offers searchChat and readChatTurn (ChatMemoryOptions)
+    var chatMemoryNote: String? { get }                    // 3.2: what to tell the model about them; nil when it can't search
     var toolRequests: [ToolRequest]                        // this turn's requestTools calls so far
     var addedMidChat: [String]                             // new this turn, mid-conversation, by model-visible name
     var changedMidChat: [String]                           // offered both turns, description changed
@@ -4357,6 +4372,8 @@ has dealt with it.
                                                        // or as far as the next turn still fits under the tool limit if more
     func compactIfNeeded()                             // 3.1: after lowering compactionPolicy or compactsAbove: compacts now if
                                                        // the chat is past the new point and no reply is running
+    func setMemory(_ options: ChatMemoryOptions?)      // 3.2: turn it on or off from the next message; a compacted chat is read
+                                                       // again once, since its tools change
     func cancelCompaction()                            // stop a running compaction, chat unchanged (call before quitting)
 
     // --- labels ---
@@ -4384,6 +4401,7 @@ What a second app might choose differently comes in here. `makeSession` builds t
     var compactsAbove: Int?                            // 32_000: summarize earlier messages once the model reads more; nil never
     var compactionKeepsLast: Int                       // 3: messages kept word for word after a compaction
     var compactionPolicy: CompactionPolicy?            // 3.1: where each model compacts (below); nil: compactsAbove for every model
+    var memory: ChatMemoryOptions?                     // 3.2, nil (off): once compacted, the model can search the chat's earlier turns
     var isWorkspaceSaved: ((_ path: String) -> Bool)?  // a saved folder named in a message is a turn, not an add-workspace card
     var useSavedWorkspace: ((_ path: String) -> String?)?   // 3.1: a message names a saved workspace: make it this chat's
                                                        // before the turn and return its name, or nil
@@ -4446,7 +4464,8 @@ struct ChatSetup {
     init(route: RouteName, instructions: String, authorizer: (any ToolCallAuthorizer)? = nil)
 
     var newChatInstructions: String { get }            // instructions + the standard missing-tool guidance (when on)
-    func sendsImages(to model: ModelID) -> Bool        // whether attached images go to model as pictures, per `images`
+    func sendsImages(to model: ModelID) -> Bool        // whether attached images go to model as pictures, per `images`: Apple's models only
+    func sendsImages(to model: ModelID, models: ModelRegistry) -> Bool   // 3.2: the same for any provider's model (pass lab.models)
     // makeSession(lab:restoring:dynamicTools:) builds the session: see the Dynamic tools section
 
     // The pieces, for apps and tests
@@ -4460,10 +4479,12 @@ struct ChatSetup {
     @Sendable static func dropOldestHalf(_ transcript: Transcript) -> Transcript   // keeps the instructions and the newer half
     static func imageInPlay(_ preparation: ToolPreparation) -> Bool   // readImageText offered, and an image attached or just read
     static func imageTextRule(looks: Bool) -> String   // how to answer from what was read in an image
+    static let imageSeenRule: String                   // 3.2: the same when the model sees the picture itself
 }
 
 enum ChatImageHandling: Sendable, Equatable {
-    case automatic     // to the model as pictures when it reports vision; otherwise ImagesPlugin's readImageText
+    case automatic     // to the model as pictures when it reports vision (since 3.2 also MLX, Claude and Remote models: with a
+                       // hosted one the picture leaves the Mac); otherwise ImagesPlugin's readImageText
     case toModel       // always to the model (it must report vision)
     case readText      // always by readImageText
 }
@@ -4697,6 +4718,8 @@ struct CompactionPolicy: Sendable {
     static let measured: [String: Int]                 // the start points that ship, each tested on a long chat
     static let candidates: [String: Int]               // start points tried and not shipped, for the record
     static let summarizesInContext: Set<String>        // models whose summary is asked in the chat itself
+    static let checksSummary: Set<String>              // 3.2: models whose summary is checked before it's kept
+    static let keepsSummaryFacts: Set<String>          // 3.2: models whose long summary gives up context before facts
     static let turnGrowth: Int                         // 8_000: room kept below the memory limit for the next turn
     func limit(for model: ModelID, window: Int?, fallback: Int?) -> CompactionReason?
 }
@@ -4708,6 +4731,22 @@ enum CompactionReason: Sendable, Codable, Equatable {  // the limit a chat reach
     var tokens: Int { get }              // the size it compacts past
     var explanation: String { get }      // in words, for the compaction's divider
 }
+```
+
+### Searching a compacted chat (3.2)
+
+A summary leaves things out. With `ChatConfiguration.memory` (or `LocalLMLabSession.chatMemory`) set, a chat that has been
+compacted offers the model two read-only tools: `searchChat` finds earlier turns by their words, and `readChatTurn` returns one
+as it was. They read only this chat's own record, and text that came from a page or a server is framed as data, as it was the
+first time. Off by default; nothing is offered before the first compaction.
+
+```swift
+struct ChatMemoryOptions: Sendable, Equatable {
+    var turnsShown: Int        // 8: the most turns one search shows excerpts of; the others are listed by number
+    var turnCharacters: Int    // 12_000: the most characters readChatTurn returns
+    init()
+}
+let thinkingContinuedClose: String   // 3.2: marks, in a reply's text, where thinking that went on past thinkingBudget ended
 ```
 
 ### Watching a generation (3.1)
@@ -4846,6 +4885,7 @@ extension LocalLMLabSession {
     var summarizesInContext: Bool                      // 3.1, default false: a compaction's summary is asked in the chat itself,
                                                        // so a cached reading carries over (CompactionPolicy.summarizesInContext)
     var summaryWatch: GenerationWatch                  // 3.1, default .turn: how compaction and handoff summaries are watched
+    var chatMemory: ChatMemoryOptions?                 // 3.2, nil (off): once compacted, turns also offer searchChat and readChatTurn
     var trimsOldResults: Bool                          // default false; when true, past half the window (or 64,000 tokens) older long results become notes, last 3 exchanges whole
     var sendsImagesToModel: Bool                       // default false; when true, image attachments go in the prompt (vision models only; others throw)
     var framesUntrustedContent: Bool                   // default false; when true, outside content reaches the model framed as data (ContentFrame)

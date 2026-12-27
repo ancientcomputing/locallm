@@ -53,6 +53,11 @@ let answer = try await lab.makeSession(route: "chat").respond(to: prompt)
   `RemoteError.responseTooLarge(_:)` instead of growing memory/context/latency unbounded. The
   defaults suit a normal provider; override `responseLimits` per-config for an endpoint you trust
   less, or one you know returns unusually large payloads.
+- **Pictures** (3.2) — with `ChatSetup.images = .automatic`, the default, a picture attached to a message is sent to a
+  model that takes pictures, so **it leaves the Mac**; `.readText` sends only the text read in it. The `.openAI`,
+  `.openAIResponses` and `.anthropic` presets count every model as taking pictures. `.openRouter` and `.openAICompatible`
+  count none, because they also serve text-only models: say which ones see with `RemoteModel(id: "…", imageInput: true)`.
+  A picture is sent as a JPEG, at most 1,536 pixels on the long side. Pictures in tool results aren't sent.
 - **Web search** — set `capabilities.insert(.webSearch)` + `defaultOptions.webSearch = true`
   (per-provider), or `SessionOptions(webSearch: true)` per turn. Works on OpenAI, Anthropic
   Messages, OpenRouter, and `ClaudeModelProvider` (Foundation Models). `session.events` yields

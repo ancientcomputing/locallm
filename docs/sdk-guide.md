@@ -8,7 +8,7 @@ not just written from the API surface.
 Targets macOS 27 on Apple Silicon, with Xcode 27 (Swift 6 tools) to build. Apple's on-device model also runs on macOS 26 (see [Targeting macOS 26 and 27](#targeting-macos-26-and-macos-27-from-one-build)).
 
 **New to the SDK?** Start with [the quickstart](quickstart.md), then read this guide from the top. **Upgrading?**
-From 3.0, code builds unchanged: see [what is new in 3.1](#what-is-new-in-31). From 2.x, read
+From 3.0 or 3.1, code builds unchanged: see [what is new in 3.2](#what-is-new-in-32) and [in 3.1](#what-is-new-in-31). From 2.x, read
 [migrating to 3.0](migrating-to-3.0.md) first.
 
 ## How this guide is organized
@@ -23,6 +23,25 @@ From 3.0, code builds unchanged: see [what is new in 3.1](#what-is-new-in-31). F
 Separate guides, so this one stays readable: [open-weight models on the Mac](local-models-mlx.md),
 [online providers](remote-providers.md), [decision models](decision-models.md),
 [the reference-app walkthrough](walkthrough-plate-today.md) and [the reference](reference.md).
+
+## What is new in 3.2
+
+Code that builds against 3.1 builds unchanged. The first and third items below change what your app does without a change in
+your code, so read them before you update. The [CHANGELOG](../CHANGELOG.md) lists every addition and the known issues.
+
+- **Attached pictures go to any model that sees them.** That was Apple's models only; now it is also local vision models,
+  Claude, and OpenAI's and Anthropic's models. **With a hosted model the picture leaves the Mac.** To keep pictures on the Mac,
+  set `ChatSetup.images = .readText`. On OpenRouter or your own endpoint, a model gets pictures only when you say it sees:
+  `RemoteModel(id: "…", imageInput: true)`. To ask what a model can do, call `lab.models.capabilities(for:)`.
+- **Chats with pictures stay fast on local models.** The prompt cache now holds pictures, so the chat isn't read again on
+  every message: [The prompt cache](#the-prompt-cache-30).
+- **Local models use their maker's sampling settings** for whatever your app leaves unset, including different ones with
+  thinking off. Replies may read differently from 3.1's. Set `temperature`, `topP` or `topK` in `SessionOptions` to choose your own.
+- **More local models,** with the prompt cache on: Muse Glimmer 30B and 1.5, Mistral 5 Nano, Dory 2.0, Spark X2.6 and
+  Qwen3.8-Flash-Next.
+- **A long chat can search its earlier turns** after it has been compacted. Off by default; set `ChatConfiguration.memory`:
+  [Searching a compacted chat](reference.md#searching-a-compacted-chat-32).
+- **Faster model downloads** that pick up where they stopped.
 
 ## What is new in 3.1
 
@@ -78,8 +97,8 @@ Upgrading from 2.x? [Migrating to 3.0](migrating-to-3.0.md) lists what to change
 > [`model-switch`](../examples/model-switch/) show the multi-binary shapes below.
 
 The simplest way to add the SDK is by URL: the [locallm repo](https://github.com/ancientcomputing/locallm) is a Swift package. In an Xcode project choose
-File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.1.0-GA`, and pick the libraries you use; in a
-`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.1.0-GA")` and
+File → Add Package Dependencies (it needs an open project), paste the repo URL, set the rule to **Branch** `3.2.0-GA`, and pick the libraries you use; in a
+`Package.swift`, add `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.2.0-GA")` and
 `.product(name: "LocalLMLabSDKCore", package: "locallm")`. [The quickstart](quickstart.md#1-add-the-sdk) has the steps and explains why it is a branch.
 
 To pin the exact files yourself instead: `LocalLMLabSDKCore` ships as a `Core.xcframework` binary, published as a GitHub Release asset on

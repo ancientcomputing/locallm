@@ -9,11 +9,6 @@ and the project site is [thisbrain.ai/locallm](https://thisbrain.ai/locallm/).
 model also runs on macOS 26; open-weight, hosted and Private Cloud Compute models need macOS 27. The first chat needs no
 account or key.
 
-> **3.1.1-GA is out.** [3.1.1-GA](https://github.com/ancientcomputing/locallm/releases/tag/v3.1.1-GA) is 3.1.0-GA with one bug
-> fix: Qwen3.8 27B asking for more tools in a chat's first reply no longer breaks that chat. If your app runs Qwen3.8 27B, use it.
-> This branch still builds with 3.1.0-GA. To build with 3.1.1-GA, use your own copy of this repo and, in `Package.swift`, set
-> `release` to `3.1.1-GA` and replace the four checksums with the ones on the release page. Nothing in your code changes.
-
 > **A new name.** From 3.0 this is the **LocalLM SDK**; it was the LocalLM Lab SDK. LocalLM Lab is the Mac app built on it.
 > Nothing in your code changes: the modules, products and release files keep their names (`LocalLMLabSDKCore`,
 > `LocalLMLabSDKInference`, …), and so does the API (`LocalLMLab`, `lab.makeSession`).
@@ -25,7 +20,7 @@ account or key.
 
 A chat that can use Apple's on-device model, an open-weight model on the Mac, or a hosted model, and give any of them tools. Choosing the
 model is one line, and the rest of your code doesn't change. Add this repo as a Swift package (in an Xcode project: File → Add Package
-Dependencies, branch `3.1.0-GA`; or as a dependency in a `Package.swift`; [the quickstart](docs/quickstart.md) has the steps), then:
+Dependencies, branch `3.2.0-GA`; or as a dependency in a `Package.swift`; [the quickstart](docs/quickstart.md) has the steps), then:
 
 ```swift
 import LocalLMLabSDKCore
@@ -44,7 +39,7 @@ for try await _ in session.streamResponse(to: "Do I need a jacket in Cupertino r
 // session.hostTranscript is @Observable: your SwiftUI view reads it and redraws as the reply streams.
 ```
 
-![A chat window with a model picker set to Qwen3 4B running on the Mac. The model called a weather tool, shown as a row with a check mark, and answered from its result.](https://raw.githubusercontent.com/ancientcomputing/locallm/3.1.0-GA/docs/images/model-chat.png)
+![A chat window with a model picker set to Qwen3 4B running on the Mac. The model called a weather tool, shown as a row with a check mark, and answered from its result.](https://raw.githubusercontent.com/ancientcomputing/locallm/3.2.0-GA/docs/images/model-chat.png)
 
 *The same question on Qwen3 4B, running on this Mac; the picker also offers Apple's on-device model. The tool row is the weather tool the model called. This window is [`examples/model-chat`](examples/model-chat/): about 200 lines. To build your own, start with [the quickstart](docs/quickstart.md); to run a finished version first, run this one.*
 
@@ -92,6 +87,18 @@ MLX models, hosted models and Private Cloud Compute need macOS 27; Apple's on-de
 SDK is proven under App Sandbox, with a signed path to both Developer ID distribution and the Mac App Store.
 [LocalLM Lab](APP.md) itself runs on it.
 
+## New in 3.2
+
+Code that builds against 3.1 builds unchanged, but two defaults changed: where attached pictures go, and local models' sampling.
+
+- **Pictures go to any model that sees them:** local vision models, Claude, and OpenAI's and Anthropic's models, not only
+  Apple's. With a hosted model the picture leaves the Mac; `ChatSetup.images = .readText` keeps it here.
+- **The prompt cache holds pictures,** so a chat with one stays fast on a local model.
+- **More local models:** Muse Glimmer, Mistral 5 Nano, Dory 2.0 and Spark X2.6, and pictures on Qwen4 and Nemotron 3.5 Super.
+- **A long chat can search its earlier turns** after it has been compacted (off by default).
+
+See [What is new in 3.2](docs/sdk-guide.md#what-is-new-in-32), and the [CHANGELOG](CHANGELOG.md) for the known issues.
+
 ## New in 3.1
 
 3.1 adds to 3.0 and removes nothing: code that builds against 3.0.0 builds unchanged.
@@ -136,20 +143,20 @@ guess (confirm names in `docs/api-surface.md`, give every session an `authorizer
   `.claude/skills/`; other agents read `AGENTS.md`, which points to the skill's files.
 - **Work in your own project.** Copy `skills/locallm-swift-app` into `~/.claude/skills/` (Claude Code), and give the agent the
   docs: clone this repo beside your project and start with `claude --add-dir ../locallm`, or rely on the skill's fallback to
-  the same files on the `3.1.0-GA` branch.
+  the same files on the `3.2.0-GA` branch.
 
 **Starting from nothing?** You need an Apple Silicon Mac with macOS 27 and Xcode 27 (see above); no project yet is fine. Ask for a Swift package
 you can open in Xcode, and ask the agent to explain what it built:
 
 > Use the locallm-swift-app skill. I have a Mac with Apple Silicon, macOS 27 and Xcode 27, but I have never built a Mac app.
-> Create a new SwiftUI Mac app called Chatty, using LocalLM SDK 3.1.0-GA, with a chat window that talks to Apple's on-device
+> Create a new SwiftUI Mac app called Chatty, using LocalLM SDK 3.2.0-GA, with a chat window that talks to Apple's on-device
 > model. Start from docs/quickstart.md in the repo. I don't use Xcode much, so make it a Swift package I can open in Xcode and
 > run. Build it, then tell me exactly how to run it, and explain in plain language what each file does and where the SDK is used.
 
 A prompt that works well says what the agent can't read from the SDK: the version, which models, how the app is
 distributed, who approves tool calls, and how to check the result.
 
-> Use the locallm-swift-app skill. In this Xcode project, add a SwiftUI chat on LocalLM SDK 3.1.0-GA using Apple's
+> Use the locallm-swift-app skill. In this Xcode project, add a SwiftUI chat on LocalLM SDK 3.2.0-GA using Apple's
 > on-device model and the Calendar tool. It is a direct-download app with a window, so ask the user before any tool that
 > changes data. Start from `examples/mcp-chat` for the chat window and `examples/plate-today-tools` for the Calendar tools, and confirm API names in `docs/api-surface.md`, not from memory. When you
 > are done, run a turn that creates a calendar event and show me it was not denied.
@@ -175,8 +182,8 @@ distributed, who approves tool calls, and how to check the result.
 ## About this repo and support
 
 `ancientcomputing/locallm` is the public home of the SDK's releases, documentation and examples. The SDK's source
-is closed; Components and MCPAppsHost ship as source. The 3.1.0-GA release is on the
-[3.1.0-GA branch](https://github.com/ancientcomputing/locallm/tree/3.1.0-GA).
+is closed; Components and MCPAppsHost ship as source. The 3.2.0-GA release is on the
+[3.2.0-GA branch](https://github.com/ancientcomputing/locallm/tree/3.2.0-GA).
 
 The SDK is free. ThisBrainAI also offers support agreements for teams that build on it, including security review
 questions: see [thisbrain.ai/locallm](https://thisbrain.ai/locallm/). To suggest a feature, raise an issue.

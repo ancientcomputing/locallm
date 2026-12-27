@@ -4,7 +4,7 @@
 > Do not hand-edit. `reference.md`, "The reference" is the *narrative* reference; this is the check.
 > Get-only properties print as a plain `var` here (a stored `public internal(set) var`, such as the connector
 > stores, included); `reference.md` marks them `{ get }`.
-> SDK version: `"3.1.0-GA"` · generated 2026-12-22T19:21Z
+> SDK version: `"3.2.0-GA"` · generated 2026-12-27T21:26Z
 
 ## LocalLMLabSDKCore
 
@@ -332,6 +332,7 @@ public var hashValue: Int
 @MainActor public var compactsAbove: Int?
 @MainActor public var compactionKeepsLast: Int
 @MainActor public var compactionPolicy: CompactionPolicy?
+@MainActor public var memory: ChatMemoryOptions?
 @MainActor public var isWorkspaceSaved: ((_ path: String) -> Bool)?
 @MainActor public var useSavedWorkspace: ((_ path: String) -> String?)?
 @MainActor public var interceptMessage: ((String) -> ChatCard.Kind?)?
@@ -352,6 +353,7 @@ public var hashValue: Int
 @MainActor final public let lab: LocalLMLab
 @MainActor final public let store: ConversationStore
 @MainActor final public let conversation: UUID
+@MainActor final public func setMemory(_ options: ChatMemoryOptions?)
 @MainActor final public var configuration: ChatConfiguration
 @MainActor final public var status: ChatStatus
 @MainActor final public var session: LocalLMLabSession?
@@ -399,6 +401,11 @@ nonisolated public static func compactionThreshold(_ configured: Int, window: In
 @MainActor final public func save()
 @MainActor final public func sourceName(_ source: ToolRef.Source) -> String
 @MainActor final public func toolLabel(_ ref: ToolRef) -> String
+public struct ChatMemoryOptions : Sendable, Equatable
+public var turnsShown: Int
+public var turnCharacters: Int
+public init()
+public static func == (a: ChatMemoryOptions, b: ChatMemoryOptions) -> Bool
 public enum ChatImageHandling : Sendable, Equatable
 case automatic
 case toModel
@@ -432,6 +439,7 @@ public var summaryWatch: GenerationWatch
 public init(route: RouteName, instructions: String, authorizer: (any ToolCallAuthorizer)? = nil)
 public var newChatInstructions: String
 public func sendsImages(to model: ModelID) -> Bool
+@MainActor public func sendsImages(to model: ModelID, models: ModelRegistry) -> Bool
 @MainActor public func makeSession(lab: LocalLMLab, restoring memory: Transcript?, dynamicTools: DynamicTools) throws -> LocalLMLabSession
 public static func dynamicTools(matcher: any ToolMatcher, maxTools: Int) -> DynamicTools
 public static func modelSeesImages(_ id: ModelID) -> Bool
@@ -440,6 +448,7 @@ public static func clock(_ now: Date, timeZone: TimeZone = .current) -> String
 public static func trimOldContent(_ transcript: Transcript, keepingLast: Int = 2, longerThan: Int = 400) -> Transcript?
 @Sendable public static func dropOldestHalf(_ transcript: Transcript) -> Transcript
 public static func imageInPlay(_ preparation: ToolPreparation) -> Bool
+public static let imageSeenRule: String
 public static func imageTextRule(looks: Bool) -> String
 @MainActor public static func standard(lab: LocalLMLab, setup: @escaping () -> ChatSetup, dynamicTools: @escaping () -> DynamicTools, reportError: @escaping (String) -> Void) -> ChatConfiguration
 public enum ChatPlugins
@@ -568,6 +577,8 @@ public init(startPoints: [String : Int] = CompactionPolicy.measured, memoryLimit
 public static let turnGrowth: Int
 public static let measured: [String : Int]
 public static let summarizesInContext: Set<String>
+public static let checksSummary: Set<String>
+public static let keepsSummaryFacts: Set<String>
 public static let candidates: [String : Int]
 public func limit(for model: ModelID, window: Int?, fallback: Int?) -> CompactionReason?
 public enum ComposerIntent : Equatable, Sendable
@@ -1700,6 +1711,7 @@ public static func == (a: HostTranscript.ReplyInProgress, b: HostTranscript.Repl
 @MainActor final public var toolCalls: [ToolCallRecord]
 @MainActor final public func toolCall(id: String) -> ToolCallRecord?
 public func replyWithOneThinkingBlock(_ text: String) -> String
+public let thinkingContinuedClose: String
 public enum ImageLookPurpose : Sendable, Equatable
 case read
 case layout
@@ -1959,6 +1971,7 @@ public func noteAccessGranted(_ permissions: Set<PluginPermission>)
 public func linkSources(in text: String) async -> [(url: URL, source: LinkSource)]
 public func linkSources(in text: String) -> [(url: URL, source: LinkSource)]
 public func carryOverTools(_ refs: [ToolRef], history: ToolHistory? = nil)
+public var chatMemory: ChatMemoryOptions?
 public func setUnansweredTurns(_ turns: Set<Int>)
 public func setAsideToolResults() -> Bool
 public var toolHistory: ToolHistory
@@ -2773,6 +2786,7 @@ public init(rawValue: Int)
 public static let toolCalling: ModelCapabilities
 public static let guidedGeneration: ModelCapabilities
 public static let reasoningToggle: ModelCapabilities
+public static let vision: ModelCapabilities
 public struct ModelID : Hashable, Sendable, Codable, CustomStringConvertible, LosslessStringConvertible
 public let scheme: String
 public let rest: String
@@ -2795,6 +2809,7 @@ public func owns(_ id: ModelID) -> Bool
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
 public func availability(for id: ModelID) -> ModelAvailability
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func prewarm(_ id: ModelID) async
 public var advertisedModels: [ModelID] { get }
 public func turnArtifacts(in transcript: Transcript) -> TurnArtifacts
@@ -2809,6 +2824,7 @@ public static let none: TurnArtifacts
 public static func == (a: TurnArtifacts, b: TurnArtifacts) -> Bool
 public var scheme: String
 public func owns(_ id: ModelID) -> Bool
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func prewarm(_ id: ModelID) async
 public var advertisedModels: [ModelID]
 public func turnArtifacts(in transcript: Transcript) -> TurnArtifacts
@@ -2840,6 +2856,7 @@ public func makeSession(for id: ModelID, tools: [any Tool], instructions: String
 @MainActor final public func provider(for id: ModelID) -> (any ModelProvider)?
 @MainActor public static let macOS27OnlySchemes: Set<String>
 @MainActor final public func availability(for id: ModelID) -> ModelAvailability
+@MainActor final public func capabilities(for id: ModelID) -> ModelCapabilities
 @MainActor final public var schemesRequiringNewerOS: [String]
 @MainActor final public var downloadableProviders: [any DownloadableModelProvider]
 @MainActor final public var installedModels: [InstalledModel]
@@ -2885,6 +2902,7 @@ public static var scheme: String
 public init()
 public var advertisedModels: [ModelID]
 public func owns(_ id: ModelID) -> Bool
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func contextWindow(for id: ModelID) async -> Int?
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func availability(for id: ModelID) -> ModelAvailability
@@ -3295,6 +3313,7 @@ public var prefillStepSize: Int?
 public var maxModelCallsPerTurn: Int?
 public var bypassPromptCache: Bool
 public var thinkingBudget: Int?
+public var thinkingBudgetAnswerStart: String?
 public init(webSearch: Bool = false, webSearchMaxUses: Int? = nil, webSearchAllowedDomains: [String] = [], webSearchBlockedDomains: [String] = [], effort: Effort? = nil, temperature: Double? = nil, topP: Double? = nil, maxOutputTokens: Int? = nil, userLocation: UserLocation? = nil, seed: UInt64? = nil, topK: Int? = nil, minP: Double? = nil, repetitionPenalty: Double? = nil, repetitionContextSize: Int? = nil, prefillStepSize: Int? = nil, maxModelCallsPerTurn: Int? = nil, bypassPromptCache: Bool = false)
 public var serverTools: Set<ServerTool>
 public func merged(onto base: SessionOptions) -> SessionOptions
@@ -3370,6 +3389,7 @@ public static var scheme: String
 public init()
 public var advertisedModels: [ModelID]
 public func owns(_ id: ModelID) -> Bool
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func contextWindow(for id: ModelID) async -> Int?
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func availability(for id: ModelID) -> ModelAvailability
@@ -3959,6 +3979,8 @@ public let explanation: ToolSelectionExplanation?
 public var attachments: [URL]
 public var calledLastTurn: Set<String>
 public var canRequestTools: Bool
+public var canSearchChat: Bool
+public var chatMemoryNote: String?
 public var toolRequests: [ToolRequest]
 public var addedMidChat: [String]
 public var optionGroups: [PluginID : [String]]
@@ -4533,6 +4555,7 @@ public var advertisedModels: [ModelID]
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
 public func turnArtifacts(in transcript: Transcript) -> TurnArtifacts
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func availability(for id: ModelID) -> ModelAvailability
 public struct ClaudeModelSpec : Sendable, Hashable
 public var id: String
@@ -4653,6 +4676,7 @@ public func effectivePin(for repoID: String) -> MLXPin?
 public func buildTimePin(for repoID: String) -> String?
 public func pairDraftModel(_ spec: SpeculativeDecodingSpec?, with baseRepoID: String)
 public func pairMTPHead(_ spec: MTPDraftSpec?, with baseRepoID: String)
+public func pairVisionPart(_ spec: MLXVisionPartSpec?, with baseRepoID: String)
 public func setPromptLookup(_ spec: PromptLookupSpec?, for baseRepoID: String)
 public func pairAdapter(_ spec: AdapterSpec?, with baseRepoID: String)
 public var advertisedModels: [ModelID]
@@ -4664,6 +4688,7 @@ public func promptCacheStatus(for id: ModelID) -> MLXPromptCacheModelStatus
 public func checkPromptCache(for id: ModelID) async -> MLXPromptCacheModelStatus
 public func recordPromptCacheVerification(for id: ModelID, passed: Bool, note: String = "")
 public func availability(for id: ModelID) -> ModelAvailability
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func contextWindow(for id: ModelID) async -> Int?
 public var watchesGenerations: Bool
 public static let maxReportedWindow: Int
@@ -4898,6 +4923,10 @@ public static let systemFreeBytes: String
 public static let systemCompressedBytes: String
 public static let systemSwapins: String
 public static let systemPageins: String
+public struct MLXVisionPartSpec : Sendable, Equatable
+public var repoID: String
+public init(repoID: String)
+public static func == (a: MLXVisionPartSpec, b: MLXVisionPartSpec) -> Bool
 public enum MLXWeightVerification : Sendable, Equatable
 case enabled
 case disabled
@@ -5010,6 +5039,7 @@ public init(unchecked config: RemoteProviderConfig)
 public var scheme: String
 public var advertisedModels: [ModelID]
 public func owns(_ id: ModelID) -> Bool
+public func capabilities(for id: ModelID) -> ModelCapabilities
 public func availability(for id: ModelID) -> ModelAvailability
 public func probe(for id: ModelID, timeout: Duration = .seconds(8)) async -> ModelAvailability
 public func makeSession(for id: ModelID, tools: [any Tool], instructions: String?, transcript: Transcript?) throws -> LanguageModelSession
@@ -5050,7 +5080,8 @@ public struct RemoteModel : Sendable, Hashable, Codable, Identifiable
 public var id: String
 public var displayName: String
 public var contextWindow: Int?
-public init(id: String, displayName: String? = nil, contextWindow: Int? = nil)
+public var imageInput: Bool?
+public init(id: String, displayName: String? = nil, contextWindow: Int? = nil, imageInput: Bool? = nil)
 public static func == (a: RemoteModel, b: RemoteModel) -> Bool
 public typealias ID = String
 public func encode(to encoder: any Encoder) throws

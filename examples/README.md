@@ -61,7 +61,7 @@ advanced model-layer features (Private Cloud Compute, open-weight/MLX, Claude, o
 need it — but it isn't universal: [`os-matrix/`](os-matrix/) is built and tested to run unchanged
 on **macOS 26** too (see its README).
 
-The examples on this `3.1.0-GA` branch build against SDK **`3.1.0-GA`**; the ones on `main`
+The examples on this `3.2.0-GA` branch build against SDK **`3.2.0-GA`**; the ones on `main`
 build against the latest stable release. No environment variable is needed for either.
 
 ### What each example needs
@@ -171,7 +171,7 @@ earlier ones still supported, back to the last 2.x. (`code-buddy/sample-workspac
 dependency-free fixture for the code-buddy walkthrough, not an SDK consumer.)
 
 ```swift
-let defaultSDKVersion = "3.1.0-GA"
+let defaultSDKVersion = "3.2.0-GA"
 
 let knownSDKReleases: [String: SDKRelease] = [
     "2.3.0-GA": SDKRelease(url: "…/v2.3.0-GA/LocalLMLabSDKCore-2.3.0-GA.xcframework.zip",
@@ -182,6 +182,10 @@ let knownSDKReleases: [String: SDKRelease] = [
                            checksum: "2b286cfe…"),
     "3.1.0-GA": SDKRelease(url: "…/v3.1.0-GA/LocalLMLabSDKCore-3.1.0-GA.xcframework.zip",
                            checksum: "8009048c…"),
+    "3.1.1-GA": SDKRelease(url: "…/v3.1.1-GA/LocalLMLabSDKCore-3.1.1-GA.xcframework.zip",
+                           checksum: "a80f981a…"),
+    "3.2.0-GA": SDKRelease(url: "…/v3.2.0-GA/LocalLMLabSDKCore-3.2.0-GA.xcframework.zip",
+                           checksum: "cbf01ec4…"),
 ]
 ```
 
@@ -192,10 +196,10 @@ every module ships its own checksum (`Core`, `Inference`, `Remote`, and `Claude`
 distinct `.xcframework.zip.sha256`; don't reuse Core's for another module):
 
 ```bash
-curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKCore-3.1.0-GA.xcframework.zip.sha256
-# → 8009048cc8e3f1a9545cb3b3ee8399c1a39f5a3f058fb0fa883d018421f62f5e
-curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.1.0-GA/LocalLMLabSDKClaude-3.1.0-GA.xcframework.zip.sha256
-# → 493c5ad05940d0e2c3819c61ec26b3a9d3be2a26335178a50e8798db58729a2d
+curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKCore-3.2.0-GA.xcframework.zip.sha256
+# → cbf01ec4aa63ad1aacc83b9a5bdc6c1bb41bdc6e3b27bd63ebab4960b94dd938
+curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKClaude-3.2.0-GA.xcframework.zip.sha256
+# → 811a8a734dfff3d0dd5841cb3669e936508d2d9ded00143777bb4043bf0810f4
 ```
 
 Then point `defaultSDKVersion` at it (works everywhere, Xcode included) or pass
