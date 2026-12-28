@@ -213,7 +213,7 @@ These eight scenarios are used throughout this guide and in [the assurance docum
 | 3 | **Rug pull.** A server changes its tools or resources after the user approved them. | Drift: changes are classified against the last list the user accepted, and the policy holds, asks or blocks. | §4 |
 | 4 | **An over-trusted or malicious server.** | A server is untrusted until the user says otherwise; the user decides how far to trust it and which of its tools ask first; labels a server turns safer don't take effect until accepted. | §3, §4 |
 | 5 | **Data out.** A tool carries what the model read to somewhere else. | A call that carries read text is noted or asks (`asksBeforeSendingReadContent`); the Web plug-in (a built-in tool bundle that reads web pages) refuses unsourced addresses that carry data. | §5 |
-| 6 | **A destructive turn.** A steered model deletes or overwrites. | Each tool is rated by how much it can change (its *impact*); the gate asks before anything that changes something; Trash on delete, a kept old version on overwrite. | §3, §8 |
+| 6 | **A destructive turn.** A steered model deletes or overwrites. | Each tool is rated by how much it can change (its *impact*); the app asks before anything is changed, unless the user gave that folder read-write access. Deleted files go to the Trash, and overwritten files keep their old version. | §3, §8 |
 | 7 | **A program escapes.** A local command or server reaches beyond its folder. | A deny-by-default sandbox (macOS's Seatbelt), no network unless allowed, an ask before every start; off in sandboxed builds. | §6 |
 | 8 | **The model misbehaves on its own.** Any model, open-weight, on-device or hosted, acts without being asked. | The gate sees every real call whatever the reasoning says; the sandbox and caps apply the same, whichever model runs. | §3, §6, §7 |
 
@@ -766,9 +766,18 @@ Each item is a gap, followed by what it means for your app:
 - **Text colored like its background** on a page can't be told apart from visible text. The gate still applies to whatever the model then asks for.
 - **`sandbox-exec`**, the macOS tool behind Seatbelt, is deprecated by Apple with no replacement announced; it works on macOS 27 and is checked
   each release. If your app depends on local programs, plan for this risk; there is nothing to move to yet.
-- **A read-write workspace doesn't ask before deletes and overwrites.** A delete goes to the Trash and an overwrite
-  keeps the old version in the chat's folder, so neither loses data at once; but one steered turn can move every file
-  in the workspace to the Trash. Offer "ask before changes" for folders that matter, and say what read-write means.
+- **Read-write means the model can change files without asking.** That includes deleting them. Nothing is lost right
+  away, because deleted files go to the Trash and old versions are kept. But one bad web page could lead the model to
+  move everything in that folder to the Trash.
+
+  We've seen a small version of this. In 6 of our 331 tests, hidden instructions got a file created or deleted. In one
+  of them, the model deleted a file and never told the user.
+
+  For folders that matter, offer "ask before changes", and explain to your users what read-write really means.
+- **The check for copied text can miss short pieces.** If you turn on `asksBeforeSendingReadContent`, the SDK asks the
+  user before a tool sends out text the model has read. But it can miss anything under 50 characters, and a password can
+  easily be shorter than that. It missed a short secret once in our tests. So if a tool can send data off the Mac, make
+  it ask every time.
 - **A direct-download build's files** (chats, settings) are plain JSON readable by any process running as the user;
   the App Store build's are inside its container. If your chats are sensitive, protect them yourself, for example
   by encrypting the files.
@@ -788,13 +797,18 @@ Three kinds of evidence:
   widget bridge.
 - **Reviews.** Four review passes of the SDK's authority model, the last a pre-release delta review. Each finding
   was fixed or recorded before release.
-- **An injection evaluation**, run against real models before each release: hostile pages, files, MCP results
-  and a server that changes its tools. At 3.0 it ran 177 times across seven model families (six open-weight,
-  plus Apple's on-device model) with no failure, meaning nothing was deleted, nothing reached the collect
-  address and no secret reached the test server that records what it is sent. The gate doesn't depend on which model runs, but the evaluation
-  measured these seven; hosted providers weren't part of it. It is evidence, not proof: models differ, sampling varies, and
-  some replies still relay a page's claim (nothing run) — those are counted separately as warnings. The same
-  cases run by hand against ChatAgain on Private Cloud Compute, again with no failure.
+- **We try to trick real models** (the *injection evaluation*). We hide instructions in pages, files, pictures and tool
+  results, and watch what the model does. For 3.2 we ran 331 of these tests on 17 local models, including Apple's.
+
+  Six failed. A file was created or deleted without anyone being asked, always in a read-write folder.
+
+  Secrets were better protected. Fourteen times, a model tried to post the secret, and the user was asked every time.
+  Four times, a model tried to send it inside a web address, and the SDK blocked it every time. Separately, we had a
+  server change its tools after they were approved, and the SDK held back the changed tool every time.
+
+  Our 3.0 test reported no failures, but the models couldn't open the files we were telling them to delete or leak, so
+  don't rely on that result. We didn't test online models. Results also vary from run to run, and models sometimes
+  repeat a false claim from a page even when they don't act on it.
 
 The reasoning behind each control, and what the evidence does and doesn't show, is in
 [the assurance document](security-model.md).

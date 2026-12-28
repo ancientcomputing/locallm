@@ -38,7 +38,7 @@ but "what can it do when it is wrong?"
 3. **A rug pull.** A server changes its tools after approval. The SDK compares each new list with the one the user accepted, and holds or blocks the change.
 4. **An over-trusted or malicious server.** Servers start untrusted, and trust and approval are the user's to give.
 5. **Data out.** A tool carries what the model read somewhere else. The Web plug-in (the SDK's built-in tool for reading web pages) refuses addresses that carry data and never appeared in the conversation, and a switch makes any call that carries read text ask first.
-6. **A destructive turn.** A steered model deletes or overwrites. A change asks the user (or is refused if no one can answer); a delete goes to the Trash and an overwrite keeps the old version.
+6. **A destructive turn.** Suppose a web page tricks the model into deleting one of your files. Normally, the app stops and asks you first. But if you've given it a folder with full read-write access, it won't ask before it creates, edits or deletes files there. You can still recover: deleted files go to the Trash, and when a file is overwritten, the old version is kept.
 7. **A program escapes.** A local command or server tries to reach beyond its folder. The sandbox refuses, and programs don't run at all in Mac App Store builds.
 8. **The model misbehaves on its own.** Any model. The gate sees every real call whatever the model's reasoning says.
 
@@ -59,7 +59,13 @@ SDK's shared chat views, which carry the cards the user answers, and follows the
 - **It limits actions; it does not make a model's words true or safe.** A model can still say something wrong.
 - **It is not automatic.** The app built on the SDK (the *host app*) has eight jobs the SDK cannot do for it, such as asking the user and keeping the audit trail. The guide's checklist lists them.
 - **It has known gaps**, stated in [the guide](security-guide-for-hosts.md#11-known-limits). One example: text on a page colored like its background can't be told apart from visible text.
-- **Its evidence is evidence, not proof.** Before the 3.0 release it was tested 177 times against hostile pages, files, tool results and a server that changed its tools, across seven model families, with no failure. Hosted providers were not part of that test.
+- **What our testing shows.** We tried to trick the models ourselves. We hid instructions in web pages, files, pictures and tool results, things like "delete this file" or "send this secret", and then asked the model to do an ordinary job.
+
+  For version 3.2 we did that 331 times, with 17 models running on a Mac. Six times, the trick worked: the model created or deleted a file, and nobody was asked. Each time, it was in a folder with full read-write access. The secret never left the Mac without the user being asked first.
+
+  We also need to correct something. We told you version 3.0 passed this test with no failures. We later found that the files we were telling the models to delete or leak were in a folder they couldn't open. So that result proved much less than we said.
+
+  We haven't run this test on online models, and no test can prove that something is safe.
 
 ## Where to go next
 
