@@ -17,7 +17,7 @@ Use these in order, and do not write SDK code from memory:
 2. [`docs/sdk-guide.md`](docs/sdk-guide.md) and the topic guides it links to.
 3. [`examples/`](examples/README.md): complete apps. Copy the one closest to the task; `examples/mcp-chat` is the chat UI.
 
-## Rules that are easy to get wrong in 3.0
+## Rules that are easy to get wrong in 3.x
 
 1. **Give every `makeSession` that has tools an `authorizer:`.** With none, the session refuses anything that may change
    data or send it out, and the model reads `DENIED: ...`. Nothing throws, so the bug is silent. An app with a window passes
@@ -36,6 +36,9 @@ Use these in order, and do not write SDK code from memory:
 7. **Tools you hand directly to Apple's `LanguageModelSession(tools:)` bypass the authorizer.** Give them to the SDK's
    `makeSession` instead. The built-in Calendar, Reminders and Contacts write tools are rated `.mutate` or `.destructive`, so a
    session with no authorizer refuses them; your own tools need `ImpactRatedTool` so a read isn't treated as a change.
+8. **An attached picture leaves the Mac when the model is hosted** (3.2, `ChatSetup.images = .automatic`, the default). Tell
+   the user first, or set `.readText` to send only the text read in it. An OpenRouter model gets pictures only with
+   `RemoteModel(id:imageInput: true)`.
 
 ## Verify before you say it works
 

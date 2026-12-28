@@ -5,7 +5,9 @@ trailing comment. Everything unmarked is ordinary SwiftUI and Foundation, so the
 how little of each app is SDK code.
 
 [`sdk-guide.md`](sdk-guide.md) explains the concepts step by step. This file is its companion:
-each app shown whole.
+each app shown whole. Two newer examples aren't here, because their source is short and commented where it matters:
+[`model-chat`](../examples/model-chat/), the smallest chat app, and [`tool-options`](../examples/tool-options/), which adds
+options to the built-in tools.
 
 ### The markers
 
@@ -75,7 +77,7 @@ non-comment lines; these examples are commented far more heavily than production
 | [`security-demo`](#examplessecurity-demo) | 432 | 588 | a "Security" panel → `limited(toMaxImpact:)` (which tools) + `ConfirmingToolAuthorizer` (whether they ask), a frontier model against Calendar + Todoist MCP (7 files) |
 | [`code-buddy`](#examplescode-buddy) | 315 | 418 | a CLI coding agent: two models with routing, workspace + host `Process` tools, MCP, a persistent REPL session (2 files) |
 | [`aiql`](#examplesaiql) | 403 | 515 | a plain-English request → one read-only SQL `SELECT` over an MCP dataset → the CSV you asked for, sandboxed SwiftUI, zero fabricated values; a pinned default model and a trust policy for the free-text picker |
-| [`vistanova`](#examplesvistanova) | 937 | 1,307 | a tiny local search engine: web search through a Tavily MCP server on one local model, summaries from a **pinned** MLX model on another; defends against a model that skips the tool call (7 files) |
+| [`vistanova`](#examplesvistanova) | 940 | 1,313 | a tiny local search engine: web search through a Tavily MCP server on one local model, summaries from a **pinned** MLX model on another; defends against a model that skips the tool call (7 files) |
 | [`mcp-chat`](#examplesmcp-chat) | 948 | 1,149 | a chat with a local model where an MCP server's own interactive view (Todoist's task list) shows up under the tool call: the conversation is `hostTranscript`, the view is `MCPAppsHost` (4 files, views excerpted) |
 | [`components-updates-demo`](#examplescomponents-updates-demo) | 158 | 182 | the `Components` model **onboarding**, **update** and **versions** views, driven by simulated sources so every state is reachable |
 | [`mlx-control-room`](#examplesmlx-control-room) | 1,431 | 1,806 | every MLX knob with a gauge, plus the supply-chain flow made visible: validate, download, **pin**, update, roll back, clean up (excerpted; UI omitted) |
@@ -3082,7 +3084,7 @@ doing the orchestration is the real work of this example; `WorkspaceAccess` read
 ## `examples/vistanova`
 
 *The app's SDK-facing code: `TavilySearchTool.swift`, `ModelStateStore` from `Persistence.swift`,
-and `AppModel.swift` — 937 lines of code in the whole app (1,307 with comments), of which
+and `AppModel.swift` — 940 lines of code in the whole app (1,313 with comments), of which
 `AppModel` is 369. The SwiftUI views, theme, settings screen
 are plain SwiftUI/Foundation and omitted; elisions are marked
 `// …`.*

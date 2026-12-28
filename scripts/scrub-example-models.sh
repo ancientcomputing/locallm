@@ -56,7 +56,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-ALL_EXAMPLES="aiql code-buddy mlx-control-room os-matrix repo-qa-local vistanova workspace-buddy-local"
+ALL_EXAMPLES="aiql code-buddy mcp-chat mlx-control-room model-chat os-matrix repo-qa-local vistanova workspace-buddy-local"
 
 # ---- what each example creates -------------------------------------------------------------
 # Keep in step with the examples' sources; `--check` reports repos this list is missing.
@@ -64,7 +64,9 @@ example_models() {
   case "$1" in
     aiql)                  echo "mlx-community/Qwen3-14B-4bit" ;;
     code-buddy)            echo "mlx-community/Qwen3-8B-4bit mlx-community/Qwen2.5-3B-Instruct-4bit" ;;
+    mcp-chat)              echo "mlx-community/Qwen3-8B-4bit" ;;
     mlx-control-room)      echo "mlx-community/Qwen2.5-0.5B-Instruct-4bit mlx-community/gemma-3-270m-it-4bit mlx-community/gemma-3-270m-4bit mlx-community/Qwen3-4B-4bit mlx-community/Qwen3-0.6B-4bit mlx-community/Qwen3-0.6B-bf16 stbenjam/qwen3-0.6b-haiku-mlx-lora" ;;
+    model-chat)            echo "mlx-community/Qwen3-4B-4bit" ;;
     os-matrix)             echo "mlx-community/Qwen3-4B-4bit" ;;
     repo-qa-local)         echo "mlx-community/Qwen3-8B-4bit" ;;
     vistanova)             echo "mlx-community/Qwen3-4B-4bit" ;;
@@ -76,6 +78,7 @@ example_models() {
 example_container() {
   case "$1" in
     aiql)                  echo "lab.locallm.sdk.reference.aiql" ;;
+    mcp-chat)              echo "lab.locallm.mcpapps.chat" ;;
     mlx-control-room)      echo "lab.locallm.sdk.reference.mlxcontrolroom" ;;
     workspace-buddy-local) echo "lab.locallm.sdk.reference.workspacebuddylocal" ;;
     *) echo "" ;;
@@ -96,7 +99,8 @@ if [ "$CHECK" -eq 1 ]; then
   cd "$(cd "$(dirname "$0")/.." && pwd)"
   known=""
   for e in $ALL_EXAMPLES; do known="$known $(example_models "$e")"; done
-  found="$(grep -rhoE '(mlx-community|stbenjam)/[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]' examples/*/Sources 2>/dev/null | sort -u)"
+  # Comment lines are skipped: tool-options names a model there only as something to try, and downloads none.
+  found="$(grep -rhE '(mlx-community|stbenjam)/' examples/*/Sources 2>/dev/null | grep -vE '^[[:space:]]*//' | grep -oE '(mlx-community|stbenjam)/[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]' | sort -u)"
   missing=0
   for repo in $found; do
     case " $known " in *" $repo "*) ;; *) echo "not in the scrub list: $repo"; missing=1 ;; esac

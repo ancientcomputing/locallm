@@ -92,8 +92,10 @@ probabilities.
 
 ## Chain-of-thought in output
 
-Several of these models (Qwen3's `<think>…</think>`, Gemma's `<|channel|>` markers) emit
-raw reasoning inline in the response text. The MLX bridge streams that through verbatim — it
-does **not** separate a reasoning channel (Apple's `streamResponse` doesn't surface incremental
-reasoning). If you want a clean answer, carve the delimiters out consumer-side, as LocalLM Lab's
-own Prompt Playground does.
+Several of these models (Qwen3's `<think>…</think>`, Gemma's `<|channel|>` markers) write their
+reasoning into the reply, and the text that `respond` and `streamResponse` return still has it.
+`session.hostTranscript` separates it for you: the reasoning arrives as its own `.reasoning` entry, and
+while a reply streams, `replyInProgress` keeps `reasoning` and `text` apart. Draw your chat from there
+([Building a chat app](sdk-guide.md#building-a-chat-app--hosttranscript-streamresponse-turncontext)),
+or remove the markers yourself if you use the returned text directly. To stop a model thinking at all,
+see `SessionOptions.effort`.

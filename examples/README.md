@@ -10,9 +10,9 @@ Code samples for the LocalLM SDK and the LocalLM Lab app, split by which one the
 | [plate-today/](plate-today/) | LocalLM SDK (Core), Path B | A native SwiftUI app linking `LocalLMLabSDKCore` directly — Calendar/Reminders connectors, a real Todoist MCP OAuth flow, and a signed path to both Developer ID distribution and the Mac App Store. Each connector gets its own hand-written `Tool` adapter. |
 | [plate-today-tools/](plate-today-tools/) | LocalLM SDK (Core), Path A | The exact same app as `plate-today/`, rebuilt on Core's ready-made `Tool`s (`GetUpcomingEventsTool`, `MCPTool`, etc.) instead of hand-written adapters — diff the two to see precisely what changes. |
 | [repo-qa/](repo-qa/) | LocalLM SDK (Core), Path A | A minimal command-line tool — no signing, no macOS permission needed. Builds a `Tool` for a real MCP server's (Deepwiki's) own tools straight from their live schema, no hand-written `Arguments` struct. Answered by Apple's on-device model. |
-| [repo-qa-local/](repo-qa-local/) | LocalLM SDK (Core **+ Inference**) | The exact same tool as `repo-qa/`, but the answer comes from an **open-weight MLX model you download and run locally** (`mlx-community/Qwen3-8B-4bit` by default), routed through the 1.0 model layer. The smallest possible model-layer + MLX example — diff the two `main.swift`s to see what the model layer adds. |
+| [repo-qa-local/](repo-qa-local/) | LocalLM SDK (Core **+ Inference**) | The exact same tool as `repo-qa/`, but the answer comes from an **open-weight MLX model you download and run locally** (`mlx-community/Qwen3-8B-4bit` by default), routed through the model layer. The smallest possible model-layer + MLX example — diff the two `main.swift`s to see what the model layer adds. |
 | [workspace-buddy/](workspace-buddy/) | LocalLM SDK (Core), Path A | A local AI-assisted coding example: pick a folder, the on-device model reads/creates/edits files in it via Core's `WorkspaceTools`. Sandboxed — the security-scoped bookmark demo. |
-| [workspace-buddy-local/](workspace-buddy-local/) | LocalLM SDK (Core **+ Inference**) | The same sandboxed `.app` as `workspace-buddy/`, but with a downloadable **open-weight MLX model** routed through the model layer. The one example running the model layer inside **App Sandbox** (adds the `network.client` entitlement for the model download). |
+| [workspace-buddy-local/](workspace-buddy-local/) | LocalLM SDK (Core **+ Inference**) | The same sandboxed `.app` as `workspace-buddy/`, but with a downloadable **open-weight MLX model** routed through the model layer. The simplest example running the model layer inside **App Sandbox** (adds the `network.client` entitlement for the model download). |
 | [code-buddy/](code-buddy/) | LocalLM SDK (Core **+ Inference**) | The full model layer: a CLI coding agent running **locally-run MLX models** through `LocalLMLab` + `MLXModelProvider` (heavy/light routes, one resident at a time), Core's Workspace tools, a no-auth MCP server, and two **host-owned** `Process` tools (git, run-tests) the SDK deliberately doesn't ship. |
 | [mlx-control-room/](mlx-control-room/) | LocalLM SDK (Core **+ Inference**) | A live control panel for an MLX model session: the sampling / prefill / pairing knobs with **gauges that prove each reaches `mlx-swift-lm`**, plus the model-pinning flow made visible — validate → download → pin, a per-model version you can **check, update, roll back** and clean up, a built-in model its developer can move to a newer version **without an app release**, and two curated model pairs (speed helper, adapter). Sandboxed `.app` with the network entitlement. |
 | [os-matrix/](os-matrix/) | LocalLM SDK (Core **+ Inference**) | One `.macOS("26.0")` CLI that runs on both macOS 26 and 27 with no source `#if` — shows `ModelAvailability.requiresOS` gating the 27-only providers. |
@@ -27,6 +27,7 @@ Code samples for the LocalLM SDK and the LocalLM Lab app, split by which one the
 | [jev-serve](https://github.com/ancientcomputing/jevdk) | jev-serve, part of the JevDK project: [ancientcomputing/jevdk](https://github.com/ancientcomputing/jevdk) | Hosted Jev's HTTP API answered by OpenJev on your Mac. Comes with the JevDK download; source and releases are in the JevDK repo. |
 | [answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | LocalLM SDK (Core **+ Remote**), its own project: [ancientcomputing/answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | An online AI provider as a search engine: a menu-bar app that gets sourced answers from Claude or OpenAI web search with your own key, and uses Apple's on-device model for simple questions. Built on SDK 2.3 today. Source is in its own repo; this folder only points there. |
 | [mcp-chat/](mcp-chat/) | LocalLM SDK (Core **+ Inference** + `Components` + `MCPAppsHost`), **2.0** | MCP Apps in a chat: a local MLX model (or Apple's on-device model) whose tool calls show the server's interactive widget inline in the conversation — Todoist's task list, a system monitor. The widget's own calls go through the session, so they meet the same per-server trust / approval as the model's. Streaming replies, reasoning split out, conversations that survive relaunch. Sandboxed `.app`. |
+| [tool-options/](tool-options/) | LocalLM SDK (Core **+ Inference** + `Components` + `Tools`), **3.1** | A small chat app that adds its own options to the built-in Calendar, Reminders and Contacts tools without forking them (a video-call link, a project code, work contacts), plus a find-free-time tool of its own. Every change asks first. |
 
 **Path A vs Path B**, for the four Core-based examples above: two ways to turn a connector or MCP
 server into something the on-device model can call as a tool. **Path A** drops in a ready-made
@@ -61,21 +62,22 @@ advanced model-layer features (Private Cloud Compute, open-weight/MLX, Claude, o
 need it — but it isn't universal: [`os-matrix/`](os-matrix/) is built and tested to run unchanged
 on **macOS 26** too (see its README).
 
-The examples on this `3.2.0-GA` branch build against SDK **`3.2.0-GA`**; the ones on `main`
-build against the latest stable release. No environment variable is needed for either.
+The examples on this `3.2.0-GA` branch build against SDK **`3.2.0-GA`**, with no environment variable to set. Each
+release has a branch of its own, whose examples build against that release.
 
 ### What each example needs
 
 | Example | Kind | `swift run` (or Xcode ▸ Run) | To get a real `.app` (`packaging/build-and-sign.sh`) |
 |---|---|---|---|
-| `repo-qa`, `code-buddy`, `os-matrix` | CLI | ✅ the whole example | — (no `packaging/`) |
+| `repo-qa`, `repo-qa-local`, `code-buddy`, `os-matrix` | CLI | ✅ the whole example | — (no `packaging/`) |
 | `components-demo`, `model-switch` | SwiftUI, no system permissions | ✅ — real `.app` via the committed `.xcodeproj` (ad-hoc, no account needed); bundle-less via `Package.swift` / `swift run` | **any** identity, or **none** — see the table below |
 | `plate-today`, `plate-today-tools`, `security-demo` | SwiftUI + Calendar / Reminders / Contacts | ✅ via the committed `.xcodeproj` — **Automatic** signing: Xcode uses your Apple ID's Apple Development identity (a **free** one works), needed for reliable prompts. No Apple ID → add one or pick *Sign to Run Locally*. Bare `swift run` is denied the prompts. (`security-demo` also needs one or more provider API keys — set them in the scheme's env vars.) | **a signing identity is required** — a **free** "Apple Development" one works |
 | `vistanova` | SwiftUI, no system permissions, no sandbox; needs a free [Tavily](https://app.tavily.com) API key at runtime | ✅ via the committed `.xcodeproj` — ad-hoc signed, no account needed. | **any** identity, or **none** — `packaging/build-and-sign.sh` (drives `xcodebuild archive`) |
 | `mlx-control-room` | SwiftUI + App Sandbox (network only) | ✅ via the committed `.xcodeproj` — **Automatic** signing (as above); it keeps no security-scoped bookmark, so **Sign to Run Locally** works too | **any** identity — `packaging/build-and-sign.sh` |
-| `components-updates-demo` | SwiftUI, no system permissions, simulated data | ✅ via `Package.swift` / `swift run` (no `.xcodeproj`) | — (no `packaging/`) |
+| `components-updates-demo`, `model-chat` | SwiftUI, no system permissions (`components-updates-demo` on simulated data) | ✅ via `Package.swift` / `swift run` (no `.xcodeproj`) | — (no `packaging/`) |
+| `tool-options` | SwiftUI + Calendar / Reminders / Contacts | Compile-only via `Package.swift` (no `.xcodeproj`): macOS asks for access only for a real `.app` | **any** identity, or **none** — `packaging/build.sh` |
 | `workspace-buddy`, `workspace-buddy-local`, `aiql` | SwiftUI + App Sandbox | ✅ via the committed `.xcodeproj` — **Automatic** signing (as above); a stable team identity is what lets the security-scoped bookmark survive a rebuild. Bare `swift run` is compile-only. | same as `plate-today` |
-| `mcp-chat` | SwiftUI + App Sandbox (network) | Compile-only via `Package.swift` / `swift build` (no `.xcodeproj`) | **any** identity, or **none** (`APP_IDENTITY=-`) — `packaging/build-and-sign.sh` |
+| `mcp-chat` | SwiftUI + App Sandbox (network) | ✅ via the committed `.xcodeproj` — **Automatic** signing (as above). Bare `swift run` is compile-only. | **any** identity, or **none** (`APP_IDENTITY=-`) — `packaging/build-and-sign.sh` |
 
 "Apple Development" = the free identity Xcode creates once you add any Apple ID under
 **Xcode ▸ Settings ▸ Accounts**. No paid Apple Developer account, no Developer ID certificate.
@@ -91,9 +93,9 @@ build against the latest stable release. No environment variable is needed for e
    **Open With ▸ Xcode**, or launch Xcode first and use **File ▸ Open**. (The
    *Xcode ▸ Settings ▸ Locations ▸ Command Line Tools* selection does **not** change this — it
    only affects the terminal `swift` / `xcodebuild`.) Then:
-   - **The nine SwiftUI examples with a project** (`components-demo`, `model-switch`, `security-demo`,
-     `plate-today`, `plate-today-tools`, `workspace-buddy`, `workspace-buddy-local`, `aiql`, `mlx-control-room`) ship
-     a committed `.xcodeproj` — open `examples/<name>/<Name>.xcodeproj`. Run gives a *real* `.app` (Dock icon,
+   - **The eleven SwiftUI examples with a project** (`components-demo`, `model-switch`, `vistanova`, `security-demo`,
+     `plate-today`, `plate-today-tools`, `workspace-buddy`, `workspace-buddy-local`, `aiql`, `mlx-control-room`,
+     `mcp-chat`) ship a committed `.xcodeproj` — open `examples/<name>/<Name>.xcodeproj`. Run gives a *real* `.app` (Dock icon,
      menu bar, `⌘,`, URL scheme, entitlements). The project is generated from `project.yml` with
      [XcodeGen](https://github.com/yonaskolb/XcodeGen) — edit `project.yml` and `xcodegen
      generate`, not the `.xcodeproj` directly.
@@ -103,10 +105,10 @@ build against the latest stable release. No environment variable is needed for e
 3. Choose the scheme (named after the example) and press **Run**.
 
    **Signing of the `.xcodeproj` Run build:**
-   - `components-demo`, `model-switch` — **ad-hoc**, no account needed. They only make outbound
+   - `components-demo`, `model-switch`, `vistanova` — **ad-hoc**, no account needed. They only make outbound
      HTTPS calls, so ad-hoc is fine.
-   - `plate-today`, `plate-today-tools`, `security-demo`, `workspace-buddy`, `workspace-buddy-local`, `aiql`, `mlx-control-room` —
-     **Automatic**, no hard-coded team. Xcode signs with your **Apple Development** identity: add
+   - `plate-today`, `plate-today-tools`, `security-demo`, `workspace-buddy`, `workspace-buddy-local`, `aiql`, `mlx-control-room`,
+     `mcp-chat` — **Automatic**, no hard-coded team. Xcode signs with your **Apple Development** identity: add
      any Apple ID under **Xcode ▸ Settings ▸ Accounts** (a **free** one is enough) and Xcode
      picks it up. With no Apple ID, Run stops with *"requires a development team"* — add one, or
      open the target ▸ **Signing & Capabilities** and choose **Sign to Run Locally** (ad-hoc; the
@@ -227,8 +229,8 @@ bump changes the tag, so there's nothing stale to collide with.
 
 ### Starting over: removing the downloaded models
 
-The open-weight examples download their models on first run (`aiql`, `code-buddy`, `mlx-control-room`,
-`os-matrix`, `repo-qa-local`, `vistanova`, `workspace-buddy-local`). To test that first-run path again,
+The open-weight examples download their models on first run (`aiql`, `code-buddy`, `mcp-chat`,
+`mlx-control-room`, `model-chat`, `os-matrix`, `repo-qa-local`, `vistanova`, `workspace-buddy-local`). To test that first-run path again,
 `scripts/scrub-example-models.sh` removes what the examples created. It is a **dry run** until you pass
 `--yes`:
 

@@ -6,7 +6,7 @@ using the open tools package (`LocalLMLabSDKTools`). Built on public API only, a
 | File | What it shows |
 |---|---|
 | [`Options.swift`](Sources/ToolOptions/Options.swift) | Three options, one per app: a **video-call link** on events (replacing the built-in Details group), a **project code** on reminders (kept in the notes as `Project: PX-12`), and **work contacts** (numbers and emails saved under "work"). Copy one to start your own. |
-| [`FreeTimePlugin.swift`](Sources/ToolOptions/FreeTimePlugin.swift) | A new action, **find free time**, as a plug-in of the app's own, reading through the SDK's shared calendar store. Adding an action to the built-in Calendar itself isn't in 3.1; for that, fork the tools package. |
+| [`FreeTimePlugin.swift`](Sources/ToolOptions/FreeTimePlugin.swift) | A new action, **find free time**, as a plug-in of the app's own, reading through the SDK's shared calendar store. Adding an action to the built-in Calendar itself isn't in 3.2; for that, fork the tools package. |
 | [`App.swift`](Sources/ToolOptions/App.swift) | The chat: the SDK's tool picker, every change approved by the user first, and access asked for through `SystemPermissions` when a turn needs it. |
 
 ## Run it

@@ -89,7 +89,8 @@ SDK is proven under App Sandbox, with a signed path to both Developer ID distrib
 
 ## New in 3.2
 
-Code that builds against 3.1 builds unchanged, but two defaults changed: where attached pictures go, and local models' sampling.
+Code that builds against 3.1 builds unchanged, but three things behave differently: attached pictures
+go to more models, OpenRouter models get them only when you say so, and local models use their maker's sampling settings.
 
 - **Pictures go to any model that sees them:** local vision models, Claude, and OpenAI's and Anthropic's models, not only
   Apple's. With a hosted model the picture leaves the Mac; `ChatSetup.images = .readText` keeps it here.
