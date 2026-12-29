@@ -115,6 +115,30 @@ If you use SwiftUI's `.onOpenURL` instead, you will get a second window/scene sp
 user completes an OAuth sign-in — `WindowGroup` treats any open-URL event as a request for a new
 scene instance unless told otherwise.
 
+### Edge and Chrome can warn when sign-in returns to your app
+
+> **Reach for this when** your users sign in to a server in Microsoft Edge or Chrome.
+
+After the user approves the sign-in, the browser may show a full page that says **"The information you're about to submit
+is not secure"**, with the buttons **Send anyway** and **Go back**. We saw it with Todoist in Edge 159 (December 2026).
+
+**What is happening.** Version 159 of Chromium, which Edge and Chrome are built on, checks where a web form ends up. If the
+form sends the user on to an address that isn't a secure web address, it warns them. The check is there to catch `http://`
+pages, but it also catches `yourapp://`. That address never goes over the network. It only opens your app on the same Mac.
+Safari isn't built on Chromium and doesn't have this check.
+
+**Is it safe to continue?** Yes, if the address bar starts with your app's own scheme. The code in that address works once,
+and it can't be used without a secret that stays inside your app (PKCE). The SDK also accepts the reply only if it matches the
+sign-in your app started.
+
+**What to do in your app.** People who don't expect this page will click Go back, and your app keeps waiting: the SDK gives up
+after five minutes. So say it before they get there, next to your "waiting for sign-in" message:
+
+> If your browser says the information is not secure, check that the address starts with `yourapp://` and click Send anyway.
+
+[`plate-today`](../examples/plate-today/) and [`plate-today-tools`](../examples/plate-today-tools/) do this. Not every server
+sets the warning off: it depends on how the server's approval page is built. There is no setting in 3.2 that avoids it.
+
 ### It's not "figure out which of the three your target server needs and hardcode it"
 
 `.none` is a safe **default first attempt for any server**, not a guess specific to no-auth

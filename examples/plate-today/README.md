@@ -28,7 +28,9 @@ real Calendar/Reminders/OAuth access):
 
 1. **Launch.** macOS asks for **Calendar** then **Reminders** access — allow both.
 2. **A browser window opens** for Todoist sign-in and consent (the first time, and again after
-   you press Done).
+   you press Done). **In Microsoft Edge or Chrome you may then see "The information you're about to submit
+   is not secure".** If the address bar starts with `platetoday://`, click **Send anyway**: that address only
+   opens this app on your Mac. [Why it appears](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
 3. **The model works for a few seconds**, then a plain-language paragraph appears: today's
    meetings, what's due, what's overdue — drawn from all three sources at once, not one at a time.
 4. **Done** signs out of Todoist and quits.
@@ -189,6 +191,10 @@ you'll see no Contacts prompt — that's the expected on-demand behavior, not a 
 
 ## Troubleshooting
 
+- **"The information you're about to submit is not secure" after you approve Todoist** (Edge, Chrome): if the
+  address bar starts with `platetoday://`, click **Send anyway**. If you clicked **Go back**, approve again, or
+  quit the app and start over. Nothing is wrong with your Todoist account or this app: see
+  [the MCP guide](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
 - Failure screen showing `FoundationModels.LanguageModelSession.GenerationError Code=-1 "(null)"`
   with an underlying `com.apple.tokengeneration` error (e.g. `Code=10`) — a generic on-device
   generation failure from FoundationModels itself, not a signing/TCC/OAuth problem (confirmed on a

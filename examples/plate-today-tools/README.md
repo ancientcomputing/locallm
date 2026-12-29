@@ -43,7 +43,9 @@ for the same list). Running a signed build (`packaging/build-and-sign.sh`, below
 1. **Launch.** macOS asks for **Calendar** then **Reminders** access — allow both. (If built with
    `PLATETODAYTOOLS_INCLUDE_CONTACTS=1`, it also asks for **Contacts** here — see below.)
 2. **A browser window opens** for Todoist sign-in and consent (the first time, and again after
-   you press Done).
+   you press Done). **In Microsoft Edge or Chrome you may then see "The information you're about to submit
+   is not secure".** If the address bar starts with `platetodaytools://`, click **Send anyway**: that address only
+   opens this app on your Mac. [Why it appears](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
 3. **The model works for a few seconds**, then a plain-language paragraph appears: today's
    meetings, what's due, what's overdue — from all sources at once, not one at a time.
 4. **Done** signs out of Todoist and quits.

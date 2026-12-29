@@ -389,6 +389,15 @@ struct ContentView: View {
                 ProgressView()
             case .fetching:
                 ProgressView("Checking your calendar, reminders, and Todoist…")
+                #if PLATETODAY_INCLUDE_TODOIST
+                // Edge and Chrome 159 and later can warn when Todoist's page hands the sign-in back to this
+                // app (docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app").
+                Text("Signing in to Todoist? If your browser says the information is not secure, check that the address starts with platetoday:// and click Send anyway. It only opens this app.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                #endif
             case .ready(let summary):
                 ScrollView {
                     Text(summary)

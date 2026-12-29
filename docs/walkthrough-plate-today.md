@@ -109,7 +109,9 @@ let connectResult = await manager.addServer(url: serverURL, displayName: "My Ser
 This single call does capability negotiation *and* auth. If the server has no valid cached token
 for this app (see [Keychain storage](mcp-guide.md#keychain-storage--automatic-isolation-native-api-sandbox-safe) — tokens are checked under `Bundle.main.bundleIdentifier`-scoped
 storage), `addServer` internally triggers the OAuth authorize flow, which opens the system browser
-— this is the moment a real browser window appears on the user's screen. The call suspends until
+— this is the moment a real browser window appears on the user's screen. (Edge and Chrome may show
+[a "not secure" warning](mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app) on the way back; tell the user what
+it means while they wait.) The call suspends until
 either the user completes sign-in (the browser redirects back to your app's own scheme, which your
 `AppDelegate` from step 1 catches and forwards to `MCPOAuthRedirectListener`, resuming this
 suspended call) or the flow times out.
