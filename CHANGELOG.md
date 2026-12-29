@@ -146,8 +146,8 @@ read-write workspace asks before deleting a file the user didn't mention. Each i
   written in a session of its own. Put standing instructions in `ChatSetup.standingInstructions`, which is read on every message.
 - **`thinkingBudget` does nothing on Gemma 4,** and on Inkling 2 Mini the model sometimes starts thinking again after the cap.
 - **Edge and Chrome 159 or later can show "The information you're about to submit is not secure"** when a server's sign-in
-  returns to your app. It's safe to click Send anyway if the address starts with your app's own scheme. Any SDK version can meet
-  it. See [the MCP guide](docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
+  returns to your app's own scheme. It's safe to click Send anyway if the address starts with that scheme. Any SDK version can meet
+  it. Your app can avoid it by taking the reply at `http://127.0.0.1`, as `plate-today` now does. See [the MCP guide](docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
 
 `LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost` and `LocalLMLabSDKTools` have no API changes.
 [`docs/api-surface.md`](docs/api-surface.md) lists every public declaration.

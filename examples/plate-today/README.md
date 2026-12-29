@@ -28,9 +28,10 @@ real Calendar/Reminders/OAuth access):
 
 1. **Launch.** macOS asks for **Calendar** then **Reminders** access — allow both.
 2. **A browser window opens** for Todoist sign-in and consent (the first time, and again after
-   you press Done). **In Microsoft Edge or Chrome you may then see "The information you're about to submit
-   is not secure".** If the address bar starts with `platetoday://`, click **Send anyway**: that address only
-   opens this app on your Mac. [Why it appears](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
+   you press Done). When you've approved it, the browser says "Done" and Plate Today comes back to the front.
+   The reply goes to `http://127.0.0.1` on your own Mac, not to a `platetoday://` link, because
+   [Edge and Chrome can warn about app links](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
+   The code is in [`SignInReplyListener.swift`](Sources/PlateToday/SignInReplyListener.swift), ready to copy.
 3. **The model works for a few seconds**, then a plain-language paragraph appears: today's
    meetings, what's due, what's overdue — drawn from all three sources at once, not one at a time.
 4. **Done** signs out of Todoist and quits.
@@ -85,7 +86,7 @@ Generated from [`project.yml`](project.yml) with
 pin a different SDK release for the Xcode build, edit `defaultSDKVersion` in `Package.swift`
 (Xcode ignores `LOCALLM_SDK_VERSION`).
 
-## Quick dev-loop run (no signing, no TCC/OAuth)
+## Quick dev-loop run (no signing, no TCC)
 
 ```bash
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
@@ -93,8 +94,7 @@ swift run
 ```
 
 Fast, but **cannot** get real Calendar/Reminders access (no code signing means TCC denies bare CLI
-binaries outright) and the OAuth redirect won't have a registered URL scheme to return to. Useful
-for compiler-level iteration only. `TODOIST_MCP_URL` overrides the default `https://ai.todoist.net/mcp`
+binaries outright). Useful for compiler-level iteration only. `TODOIST_MCP_URL` overrides the default `https://ai.todoist.net/mcp`
 if you need to point at a different server for testing.
 
 ## Distributable build: `packaging/build-and-sign.sh`
@@ -191,9 +191,11 @@ you'll see no Contacts prompt — that's the expected on-demand behavior, not a 
 
 ## Troubleshooting
 
-- **"The information you're about to submit is not secure" after you approve Todoist** (Edge, Chrome): if the
-  address bar starts with `platetoday://`, click **Send anyway**. If you clicked **Go back**, approve again, or
-  quit the app and start over. Nothing is wrong with your Todoist account or this app: see
+- **"The information you're about to submit is not secure" after you approve Todoist** (Edge, Chrome): the app
+  couldn't listen on `127.0.0.1`, so it used its `platetoday://` link, and its window says so. The usual reason is
+  a sandboxed build without the `com.apple.security.network.server` entitlement; the packaging scripts add it. If
+  the address bar starts with `platetoday://`, it's safe to click **Send anyway**. If you clicked **Go back**,
+  approve again, or quit the app and start over. See
   [the MCP guide](../../docs/mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
 - Failure screen showing `FoundationModels.LanguageModelSession.GenerationError Code=-1 "(null)"`
   with an underlying `com.apple.tokengeneration` error (e.g. `Code=10`) — a generic on-device

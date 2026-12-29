@@ -182,6 +182,9 @@ cp "$SCRIPT_DIR/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$SCRIPT_DIR/PlateToday.entitlements" "$ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.app-sandbox bool true" "$ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.client bool true" "$ENTITLEMENTS"
+# SignInReplyListener.swift takes the Todoist sign-in reply at http://127.0.0.1. Without this, the app
+# falls back to its platetoday:// link, which Edge and Chrome can warn about.
+/usr/libexec/PlistBuddy -c "Add :com.apple.security.network.server bool true" "$ENTITLEMENTS"
 /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $APP_IDENTIFIER" "$ENTITLEMENTS"
 if [[ "$PLATETODAY_INCLUDE_LOCATION_WEATHER" == "1" ]]; then
   echo "Adding Location usage-description key and entitlement (PLATETODAY_INCLUDE_LOCATION_WEATHER=1)..."

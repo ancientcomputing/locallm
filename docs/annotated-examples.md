@@ -69,10 +69,10 @@ non-comment lines; these examples are commented far more heavily than production
 | [`os-matrix`](#examplesos-matrix) | 74 | 97 | one binary that runs on macOS 26 **and** 27, model families gated by OS at registration |
 | [`repo-qa-local`](#examplesrepo-qa-local) | 97 | 144 | `repo-qa` again, but the answer comes from a downloaded open-weight MLX model, **pinned** to a reviewed commit (the model layer) |
 | [`components-demo`](#examplescomponents-demo) | 141 | 189 | a working "add / manage MCP servers" screen from prebuilt `Components` views, no MCP UI written |
-| [`plate-today-tools`](#examplesplate-today-tools) | 153 | 245 | Calendar + Reminders + Todoist (OAuth MCP) → a spoken-language day summary, on Core's ready-made tools |
+| [`plate-today-tools`](#examplesplate-today-tools) | 160 | 254 | Calendar + Reminders + Todoist (OAuth MCP) → a spoken-language day summary, on Core's ready-made tools |
 | [`workspace-buddy`](#examplesworkspace-buddy) | 173 | 227 | sandboxed AI edits to a user-picked folder, on-device model, a security-scoped bookmark that survives relaunch |
 | [`workspace-buddy-local`](#examplesworkspace-buddy-local) | 270 | 353 | `workspace-buddy` + a downloaded MLX model, running **inside** the App Sandbox, streaming its answer |
-| [`plate-today`](#examplesplate-today) | 220 | 368 | the same day summary as `plate-today-tools`, built with hand-written `Tool` adapters (Path B) |
+| [`plate-today`](#examplesplate-today) | 280 | 450 | the same day summary as `plate-today-tools`, built with hand-written `Tool` adapters (Path B) |
 | [`model-switch`](#examplesmodel-switch) | 328 | 415 | GPT / Claude online / OpenRouter + on-device, one chat call site, provider-run web search + citations (4 files) |
 | [`security-demo`](#examplessecurity-demo) | 432 | 588 | a "Security" panel → `limited(toMaxImpact:)` (which tools) + `ConfirmingToolAuthorizer` (whether they ask), a frontier model against Calendar + Todoist MCP (7 files) |
 | [`code-buddy`](#examplescode-buddy) | 315 | 418 | a CLI coding agent: two models with routing, workspace + host `Process` tools, MCP, a persistent REPL session (2 files) |
@@ -89,7 +89,7 @@ argument parsing.
 
 ## `examples/plate-today`
 
-*`Sources/PlateToday/PlateTodayApp.swift` — 220 lines of code (368 with comments).*
+*`Sources/PlateToday/PlateTodayApp.swift` — 232 lines of code (388 with comments).*
 
 A Mac app that answers *what's on my plate today?*: it reads today's Calendar events, open Reminders and Todoist tasks, and has Apple's on-device model write one short summary of your day. It uses `Core` directly: Calendar/Reminders connectors (plus opt-in Location and Contacts tools), the MCP client, Keychain-backed OAuth
 — no `Components` involved. This is "Path B" — a hand-written `Tool` adapter per connector; see
@@ -297,6 +297,10 @@ final class PlateTodayModel: ObservableObject {
 
     @Published private(set) var state: State = .idle
 
+    /// Whether a sign-in reply comes back through platetoday://, which some browsers warn about.
+    @Published private(set) var signInUsesAppLink = false
+
+    private let signInReplies = SignInReplyListener()
     private let manager = MCPServerManager()                          // ← SDK
     private let todoistURL = URL(string: ProcessInfo.processInfo.environment["TODOIST_MCP_URL"] ?? "https://ai.todoist.net/mcp")!
 
@@ -334,6 +338,9 @@ final class PlateTodayModel: ObservableObject {
         var checks = ["the current time", "calendar events", "reminders"]
         var summarizeNote = ""
         #if PLATETODAY_INCLUDE_TODOIST
+        // Take Todoist's sign-in reply at http://127.0.0.1. If that isn't allowed (a sandboxed build without the
+        // network.server entitlement), the platetoday:// link set in PlateTodayApp.init() stays in use.
+        do { try await signInReplies.start() } catch { signInUsesAppLink = true }
         tools.append(TodoistTasksTool(manager: manager, serverURL: todoistURL))
         checks.append("Todoist tasks")
         #endif
@@ -390,13 +397,15 @@ struct ContentView: View {
             case .fetching:
                 ProgressView("Checking your calendar, reminders, and Todoist…")
                 #if PLATETODAY_INCLUDE_TODOIST
-                // Edge and Chrome 159 and later can warn when Todoist's page hands the sign-in back to this
-                // app (docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app").
-                Text("Signing in to Todoist? If your browser says the information is not secure, check that the address starts with platetoday:// and click Send anyway. It only opens this app.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Edge and Chrome 159 and later can warn when a sign-in comes back through an app link
+                // (docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app").
+                if model.signInUsesAppLink {
+                    Text("Signing in to Todoist? If your browser says the information is not secure, check that the address starts with platetoday:// and click Send anyway. It only opens this app.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 #endif
             case .ready(let summary):
                 ScrollView {
@@ -429,6 +438,7 @@ struct ContentView: View {
     }
 }
 
+// The way back for a sign-in when SignInReplyListener can't run.
 // Handles platetoday://oauth/callback here rather than via SwiftUI's .onOpenURL —
 // WindowGroup treats an open-URL event as a request for a new scene instance and spins up a
 // second window for it (confirmed live: signing in to Todoist brought back a second "Plate
@@ -451,6 +461,7 @@ struct PlateTodayApp: App {
     @StateObject private var model = PlateTodayModel()
 
     init() {
+        // The fallback: SignInReplyListener replaces this with an http://127.0.0.1 address when it can.
         // Distinct from LocalLM Lab's own "locallmlab" scheme so the two apps' OAuth callbacks
         // don't collide if both are installed on the same Mac — see Info.plist's CFBundleURLTypes
         // for the matching registration.
@@ -476,13 +487,81 @@ struct PlateTodayApp: App {
 }
 ```
 
-**Tally**: of 220 lines of actual code (excluding comments/blank lines), 21 touch the SDK directly
+*`Sources/PlateToday/SignInReplyListener.swift` — 48 lines of code (62 with comments).* It takes Todoist's sign-in reply at
+`http://127.0.0.1`, so Edge and Chrome don't show [their "not secure" warning](mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
+
+```swift
+// Receives a sign-in reply on this Mac, at http://127.0.0.1, instead of through the app's own platetoday:// link.
+//
+// Edge and Chrome 159 and later can show "The information you're about to submit is not secure" when a server's sign-in
+// page sends the user on to an app link. They don't for 127.0.0.1. Copy this file into your own app if you want the same:
+// docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app".
+//
+// A sandboxed app needs the com.apple.security.network.server entitlement. Without it, start() throws and the app link
+// stays in use.
+
+import AppKit
+import LocalLMLabSDKCore                                               // ← SDK
+import Network
+
+@available(macOS 26.0, *)
+@MainActor
+final class SignInReplyListener {
+    private var listener: NWListener?
+
+    /// Starts listening, then points the SDK's sign-in at this address. Await it before the first MCP connection.
+    func start() async throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)   // only this Mac can connect
+        let listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { Self.answer($0) }
+        let states = AsyncStream<NWListener.State> { continuation in
+            listener.stateUpdateHandler = { continuation.yield($0) }
+        }
+        listener.start(queue: .main)
+        waiting: for await state in states {
+            switch state {
+            case .ready: break waiting
+            case .failed(let error), .waiting(let error):
+                listener.cancel()
+                throw error
+            default: continue
+            }
+        }
+        guard let port = listener.port else { throw CancellationError() }
+        self.listener = listener
+        MCPOAuthFlow.redirectURI = "http://127.0.0.1:\(port.rawValue)/callback" // ← SDK
+    }
+
+    /// The browser asks for "GET /callback?code=…&state=… HTTP/1.1". Anything else gets a 404.
+    private nonisolated static func answer(_ connection: NWConnection) {
+        connection.start(queue: .main)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { data, _, _, _ in
+            let request = String(decoding: data ?? Data(), as: UTF8.self)
+            let words = request.prefix { $0 != "\r\n" }.split(separator: " ")
+            let isReply = words.count > 1 && words[0] == "GET" && words[1].hasPrefix("/callback?")
+            if isReply, let url = URL(string: "http://127.0.0.1\(words[1])") {
+                Task { @MainActor in
+                    MCPOAuthRedirectListener.shared.handleRedirect(url)   // ← SDK: ignores a reply it isn't waiting for
+                    NSApplication.shared.activate()
+                }
+            }
+            let page = isReply ? "Done. You can close this tab and go back to Plate Today." : ""
+            let head = "HTTP/1.1 \(isReply ? "200 OK" : "404 Not Found")\r\nContent-Type: text/plain; charset=utf-8\r\n"
+                + "Content-Length: \(page.utf8.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+            connection.send(content: Data((head + page).utf8), completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+}
+```
+
+**Tally**: of 280 lines of actual code (excluding comments/blank lines), 24 touch the SDK directly
 (marked above) — everything else is ordinary SwiftUI state/view code and FoundationModels session
 setup that would look the same regardless of where the tools' data comes from.
 
 ## `examples/plate-today-tools`
 
-*`Sources/PlateTodayTools/PlateTodayToolsApp.swift` — 153 lines of code (245 with comments) — 67 fewer lines of code than `plate-today` for the same app.*
+*`Sources/PlateTodayTools/PlateTodayToolsApp.swift` — 160 lines of code (254 with comments) — 72 fewer lines of code than `plate-today`'s app file.*
 
 The same app as `plate-today` above: the same window, the same three sources and the same summary of your day. It is the Path A twin, rebuilt on Core's
 ready-made FoundationModels Tools ([`sdk-guide.md`, "Two paths to tool-calling"](sdk-guide.md#two-paths-to-tool-calling-ready-made-tools-or-write-your-own)) instead of hand-writing a `Tool` struct
@@ -648,8 +727,8 @@ extension RouteName {   // ← SDK
 
 ```
 
-**Tally**: essentially the same line count as plate-today for UI/plumbing, but 123 fewer
-lines overall (67 fewer lines of code) — every hand-written `Tool` struct plate-today needed for Calendar/Reminders/
+**Tally**: essentially the same line count as plate-today's app file for UI/plumbing, but 134 fewer
+lines overall (72 fewer lines of code) — every hand-written `Tool` struct plate-today needed for Calendar/Reminders/
 Location/Contacts is gone, replaced by a single `Core` type each. The MCP integration keeps the
 same line count either way (`MCPTool(descriptor:manager:)` vs. a hand-written `TodoistTasksTool`
 struct), but trades pinned arguments for a raw, server-defined tool surface — see the

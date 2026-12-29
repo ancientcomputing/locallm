@@ -198,6 +198,10 @@ final class PlateTodayModel: ObservableObject {
 
     @Published private(set) var state: State = .idle
 
+    /// Whether a sign-in reply comes back through platetoday://, which some browsers warn about.
+    @Published private(set) var signInUsesAppLink = false
+
+    private let signInReplies = SignInReplyListener()
     private let manager = MCPServerManager()
     private let todoistURL = URL(string: ProcessInfo.processInfo.environment["TODOIST_MCP_URL"] ?? "https://ai.todoist.net/mcp")!
 
@@ -235,6 +239,9 @@ final class PlateTodayModel: ObservableObject {
         var checks = ["the current time", "calendar events", "reminders"]
         var summarizeNote = ""
         #if PLATETODAY_INCLUDE_TODOIST
+        // Take Todoist's sign-in reply at http://127.0.0.1. If that isn't allowed (a sandboxed build without the
+        // network.server entitlement), the platetoday:// link set in PlateTodayApp.init() stays in use.
+        do { try await signInReplies.start() } catch { signInUsesAppLink = true }
         tools.append(TodoistTasksTool(manager: manager, serverURL: todoistURL))
         checks.append("Todoist tasks")
         #endif
@@ -291,13 +298,15 @@ struct ContentView: View {
             case .fetching:
                 ProgressView("Checking your calendar, reminders, and Todoist…")
                 #if PLATETODAY_INCLUDE_TODOIST
-                // Edge and Chrome 159 and later can warn when Todoist's page hands the sign-in back to this
-                // app (docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app").
-                Text("Signing in to Todoist? If your browser says the information is not secure, check that the address starts with platetoday:// and click Send anyway. It only opens this app.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Edge and Chrome 159 and later can warn when a sign-in comes back through an app link
+                // (docs/mcp-guide.md, "Edge and Chrome can warn when sign-in returns to your app").
+                if model.signInUsesAppLink {
+                    Text("Signing in to Todoist? If your browser says the information is not secure, check that the address starts with platetoday:// and click Send anyway. It only opens this app.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 #endif
             case .ready(let summary):
                 ScrollView {
@@ -330,6 +339,7 @@ struct ContentView: View {
     }
 }
 
+// The way back for a sign-in when SignInReplyListener can't run.
 // Handles platetoday://oauth/callback here rather than via SwiftUI's .onOpenURL —
 // WindowGroup treats an open-URL event as a request for a new scene instance and spins up a
 // second window for it (confirmed live: signing in to Todoist brought back a second "Plate
@@ -352,6 +362,7 @@ struct PlateTodayApp: App {
     @StateObject private var model = PlateTodayModel()
 
     init() {
+        // The fallback: SignInReplyListener replaces this with an http://127.0.0.1 address when it can.
         // Distinct from LocalLM Lab's own "locallmlab" scheme so the two apps' OAuth callbacks
         // don't collide if both are installed on the same Mac — see Info.plist's CFBundleURLTypes
         // for the matching registration.

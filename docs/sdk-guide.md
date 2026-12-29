@@ -1591,6 +1591,11 @@ or anything else that reaches the network, you need this entitlement — it's no
 the Calendar/Reminders/Location entitlements are (those are only needed if you're using that
 specific connector).
 
+**If users sign in to MCP servers, add `com.apple.security.network.server` too** (in Xcode: App Sandbox ▸ Incoming Connections
+(Server)). It lets your app receive a sign-in reply at `http://127.0.0.1`. The SDK needs that for a server that refuses your
+app's URL scheme, and so does [a listener of your own](mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app)
+that avoids the "not secure" warning in Edge and Chrome.
+
 ### What's confirmed working under sandbox, live-tested
 
 - **Calendar, Reminders** — including the actual first-time TCC grant prompt (not just a
@@ -1599,8 +1604,9 @@ specific connector).
 - **The MCP client, end-to-end**, including OAuth: connect, sign in via the system browser,
   redirect back into the app, tool calls. The usual OAuth redirect is a URL-scheme handoff
   ([the OAuth redirect/callback setup](mcp-guide.md#oauth-redirect-uri--must-set-this-yourself-if-your-server-uses-oauth)), not a local HTTP listener, so it needs nothing beyond
-  `network.client`. Only the loopback fallback (since 3.0, for a server that refuses your app's URL scheme)
-  listens on `127.0.0.1`, and for that a sandboxed app also needs `com.apple.security.network.server`.
+  `network.client`. Two things listen on `127.0.0.1`, and for those a sandboxed app also needs
+  `com.apple.security.network.server`: the SDK's loopback fallback (since 3.0, for a server that refuses your app's URL scheme),
+  and [a listener of your own](mcp-guide.md#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app), if you add one.
 - **Keychain token storage** (`MCPOAuthTokenStore`/`MCPPATStore`, [Keychain storage](mcp-guide.md#keychain-storage--automatic-isolation-native-api-sandbox-safe)) — round-tripped
   correctly under the sandboxed per-app-container Keychain access group.
 

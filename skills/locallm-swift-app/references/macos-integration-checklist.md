@@ -29,6 +29,7 @@ Use this checklist for native `.app` work involving LocalLM SDK permissions, MCP
 
 - Add `com.apple.security.app-sandbox` for Mac App Store style sandboxing.
 - Add `com.apple.security.network.client` for MCP servers, online providers, model downloads, or anything else that reaches the network.
+- Add `com.apple.security.network.server` if users sign in to MCP servers: the reply may come back to `http://127.0.0.1`. See `docs/mcp-guide.md`, "Edge and Chrome can warn when sign-in returns to your app".
 - For user-selected folders, use security-scoped bookmarks in the app layer; `WorkspaceAccess` and `WorkspaceTools` operate once the app has a valid URL.
 - Test sandboxed bookmark persistence with a stable signing identity when possible.
 

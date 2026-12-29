@@ -200,6 +200,9 @@ if [[ "$PLATETODAY_APP_SANDBOX" == "1" ]]; then
   # live as "connectivity issues" fetching weather and the Todoist MCP server never connecting at
   # all, confirmed via a real sandboxed build with no network entitlement present.
   /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.client bool true" "$ENTITLEMENTS"
+  # SignInReplyListener.swift takes the Todoist sign-in reply at http://127.0.0.1. Without this, the app
+  # falls back to its platetoday:// link, which Edge and Chrome can warn about.
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.server bool true" "$ENTITLEMENTS"
 fi
 
 cp "$ICON_BUILD_DIR/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"

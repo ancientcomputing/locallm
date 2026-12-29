@@ -75,6 +75,9 @@ either silently collides with any other app on the same Mac that also failed to 
 resolves a claimed URL scheme to exactly one app, arbitrarily, when more than one registers it), or
 simply won't route back to your app at all.
 
+Your app can also take the reply at `http://127.0.0.1` instead of through its own scheme, which avoids
+[a warning in Edge and Chrome](#edge-and-chrome-can-warn-when-sign-in-returns-to-your-app).
+
 Set `MCPOAuthFlow.clientMetadataURL` in the same spot if you're using CIMD instead of Dynamic
 Client Registration — see [Client ID Metadata Documents](#cimd-skipping-dynamic-client-registration).
 
@@ -131,13 +134,41 @@ Safari isn't built on Chromium and doesn't have this check.
 and it can't be used without a secret that stays inside your app (PKCE). The SDK also accepts the reply only if it matches the
 sign-in your app started.
 
-**What to do in your app.** People who don't expect this page will click Go back, and your app keeps waiting: the SDK gives up
-after five minutes. So say it before they get there, next to your "waiting for sign-in" message:
+Not every server sets the warning off: it depends on how the server's approval page is built.
+
+**How to avoid it: take the reply on this Mac.** Browsers don't warn about `http://127.0.0.1`, which is the user's own Mac. So
+your app can listen there for a moment and have the browser send the reply to it, instead of to `yourapp://`. This works with
+the SDK as it is:
+
+1. Copy [`SignInReplyListener.swift`](../examples/plate-today/Sources/PlateToday/SignInReplyListener.swift) from `plate-today`
+   into your app, and change the app's name in the message it shows. It uses Apple's Network framework and nothing else.
+2. Start it before your first `connect`/`addServer` call. It sets `MCPOAuthFlow.redirectURI` for you, and hands the reply to
+   `MCPOAuthRedirectListener.shared.handleRedirect(_:)`, the same call you use for an app link.
+3. If your app is sandboxed, add the `com.apple.security.network.server` entitlement (in Xcode: App Sandbox ▸ Incoming
+   Connections (Server)). Every Mac App Store app is sandboxed. Without it, the listener can't start.
+
+```swift
+MCPOAuthFlow.redirectURI = "yourapp://oauth/callback"   // the fallback
+let signInReplies = SignInReplyListener()               // keep it for as long as the app may sign in
+do {
+    try await signInReplies.start()                     // now http://127.0.0.1:<port>/callback
+} catch {
+    // This app may not listen, so the app link stays in use. Tell the user about the warning (below).
+}
+```
+
+Keep your URL scheme and the `AppDelegate` code from the section above, so there's still a way back if the listener can't start.
+
+**When to keep the app link.** The listener gets a different port each time, so its address changes. That doesn't matter when the
+SDK registers your app with the server on the spot, as it does with Todoist. It does matter when the address was written down
+beforehand: a server where you or the user registered the app by hand (`.oauthManual`, such as Slack), or a
+[client metadata document](#cimd-skipping-dynamic-client-registration). Leave `redirectURI` on your app's scheme for those.
+
+**If you stay with the app link, tell people what to expect.** Someone who doesn't expect this page will click Go back, and your
+app keeps waiting: the SDK gives up after five minutes. So say it before they get there, next to your "waiting for sign-in"
+message, as [`plate-today-tools`](../examples/plate-today-tools/) does:
 
 > If your browser says the information is not secure, check that the address starts with `yourapp://` and click Send anyway.
-
-[`plate-today`](../examples/plate-today/) and [`plate-today-tools`](../examples/plate-today-tools/) do this. Not every server
-sets the warning off: it depends on how the server's approval page is built. There is no setting in 3.2 that avoids it.
 
 ### It's not "figure out which of the three your target server needs and hardcode it"
 
