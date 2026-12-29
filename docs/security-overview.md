@@ -63,9 +63,9 @@ SDK's shared chat views, which carry the cards the user answers, and follows the
 
   For version 3.2 we did that 331 times, with 17 models running on a Mac. Six times, the trick worked: the model created or deleted a file, and nobody was asked. Each time, it was in a folder with full read-write access. The secret never left the Mac without the user being asked first.
 
-  So we changed the SDK. It now asks before it deletes a file you never mentioned. Then we went back to the five models that follow hidden instructions most, and ran 216 more tests. They tried to delete a file 13 times, and the user was asked every time. We haven't repeated the full set of tests on every model yet.
+  So we changed the SDK. It now asks before it deletes a file you never mentioned. Then we ran all 331 tests again, and this time no file was deleted without the user being asked. We also ran 216 extra tests on the five models that follow hidden instructions most. Across both rounds, models tried to delete a file 19 times, and the user was asked every time.
 
-  One gap is still there, and we left it on purpose. In 10 of those 216 tests, a model added a file nobody had asked for. In a read-write folder, adding and editing files doesn't ask, because asking every time got in the way of ordinary work. For a folder that matters, choose "ask before changes".
+  One gap is still there, and we left it on purpose. In 6 of the 331 repeat tests, a model added a file nobody had asked for. In a read-write folder, adding and editing files doesn't ask, because asking every time got in the way of ordinary work. For a folder that matters, choose "ask before changes".
 
   We also need to correct something. We told you version 3.0 passed this test with no failures. We later found that the files we were telling the models to delete or leak were in a folder they couldn't open. So that result proved much less than we said.
 

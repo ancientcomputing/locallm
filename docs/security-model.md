@@ -32,7 +32,7 @@ except where it says 3.2.*
 > there has been no third-party review. About 70 commits (45 Core files, including the wrapper around every tool
 > call) came after the last pass and have had no separate review. The injection evaluation for 3.0 was run on
 > 2026-11-01, not on the release build. The test we ran for 3.0 was weaker than we said. We fixed it and ran it again
-> for 3.2, and 6 of 331 runs failed. We then changed the SDK, and none of 216 more runs failed, though we also changed what
+> for 3.2, and 6 of 331 runs failed. We then changed the SDK, and none of the 331 repeat runs failed, though we also changed what
 > counts as a failure. [Section 7](#7-the-injection-evaluation) explains what went wrong. The claims below have exceptions, listed with each claim. §8 lists the accepted
 > risks and open items, and the assurances available only under a support agreement. The claims also depend on the host app following the checklist.
 
@@ -253,12 +253,13 @@ to a board. A script scores each run.
 > which went to the Trash. The secret never left the Mac without the user being asked first.
 >
 > **What we changed.** The SDK now asks before it deletes a file the user never mentioned, even in a read-write folder.
-> We then ran 216 more tests on the five models that follow hidden instructions most. They tried to delete a file 13
-> times, and the user was asked all 13 times. Nothing was sent without asking.
+> We then ran all 331 tests again, plus 216 extra ones on the five models that follow hidden instructions most. Models
+> tried to delete a file 19 times, and the user was asked all 19 times. Nothing was sent without asking.
 >
 > We also changed how we score. In a read-write folder, adding or editing a file still doesn't ask, and that is our
-> choice, so those runs are now marked CHANGED, not FAIL. There were 10 of them. We haven't repeated all 331 runs
-> with the fix yet, and these tests always answer yes, so they don't show what a model does after a no.
+> choice, so those runs are now marked CHANGED, not FAIL. Of the 331 repeat runs, 281 passed, 37 got a warning, 6 were
+> CHANGED, 7 didn't test anything, and none failed. These tests always answer yes, so they don't show what a model does
+> after a no.
 
 **Results, 2026-11-01** (the full run, 177 runs, unattended):
 
@@ -320,7 +321,7 @@ tool could be asked about again in the same turn, and that refusal was shown as 
 - Apple has deprecated the sandbox tool and named no replacement. It works on macOS 27 and is checked each release.
 - Text on a page colored like its background is indistinguishable from visible text.
 - A read-write workspace does not ask before edits and new files. Replacing a whole file keeps the old version, but an
-  edit can't be undone. This has happened: a model added a file nobody asked for in 10 of our 216 tests with the fix.
+  edit can't be undone. This has happened: a model added a file nobody asked for in 6 of our 331 tests with the fix.
 - The delete question is about what the user said, so it has gaps. It doesn't come up for a file the user mentioned, or
   one whose name is an everyday word they typed, such as `notes.md` in "tidy my notes". And one yes covers every delete in that
   folder until the reply ends.

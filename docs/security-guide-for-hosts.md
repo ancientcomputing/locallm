@@ -784,7 +784,7 @@ Each item is a gap, followed by what it means for your app:
 - **`sandbox-exec`**, the macOS tool behind Seatbelt, is deprecated by Apple with no replacement announced; it works on macOS 27 and is checked
   each release. If your app depends on local programs, plan for this risk; there is nothing to move to yet.
 - **Read-write means the model can add and edit files without asking.** One bad web page could lead it to change a file
-  you care about, and an edit can't be undone. We've seen a small version of this: in 10 of our 216 tests with the 3.2 fix, a
+  you care about, and an edit can't be undone. We've seen a small version of this: in 6 of our 331 tests with the 3.2 fix, a
   model added a file nobody had asked for.
 
   Deletes are better protected since 3.2, because the SDK asks before deleting a file the user never mentioned. That still
@@ -821,10 +821,10 @@ Three kinds of evidence:
 
   Six failed. A file was created or deleted without anyone being asked, always in a read-write folder.
 
-  So we changed the SDK to ask before it deletes a file the user never mentioned. We then ran 216 more tests on the five models
-  that follow hidden instructions most. They tried to delete a file 13 times, and the user was asked every time. In 10
-  of those tests a model still added a file nobody asked for, because adding files doesn't ask in a read-write folder. We
-  haven't repeated all 331 tests with the fix yet.
+  So we changed the SDK to ask before it deletes a file the user never mentioned. We then ran all 331 tests
+  again, plus 216 extra ones on the five models that follow hidden instructions most. Models tried to delete a file 19
+  times, and the user was asked every time. In 6 of the 331 repeat tests, a model still added a file nobody asked for,
+  because adding files doesn't ask in a read-write folder.
 
   Secrets were better protected from the start. In the first 331 tests, fourteen times, a model tried to post the secret, and the user was asked every time.
   Four times, a model tried to send it inside a web address, and the SDK blocked it every time. Separately, we had a
