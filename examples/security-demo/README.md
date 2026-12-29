@@ -155,7 +155,11 @@ You need an **Anthropic or OpenAI API key**. Two ways to provide one:
   credential doesn't belong in `UserDefaults`) and reused on the next launch.
 - **Environment** — `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, read when the app is launched from a
   terminal or the Xcode scheme. Optional model overrides: `SECURITYDEMO_ANTHROPIC_MODEL` /
-  `SECURITYDEMO_OPENAI_MODEL` (defaults `claude-sonnet-4-5` / `gpt-4o`).
+  `SECURITYDEMO_OPENAI_MODEL` (defaults `claude-sonnet-5-6` / `gpt-6-luna`).
+  The OpenAI side uses the Responses API, so pick a model that supports it.
+
+**"The provider returned 404: model … was not found"** means the provider has retired that model. Change `defaultModel` in
+[`AppModel.swift`](Sources/SecurityDemo/AppModel.swift), or set the override above, to a model the provider still offers.
 
 The model Picker shows only providers with a key.
 

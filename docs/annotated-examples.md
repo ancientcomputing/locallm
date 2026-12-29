@@ -2587,7 +2587,7 @@ final class AppModel {
     private func registerProvider(_ p: FrontierProvider, key: String) {
         var cfg = p == .anthropic
             ? RemoteProviderConfig.anthropic(apiKey: key)             // ← SDK (Remote) (preset)
-            : RemoteProviderConfig.openAI(apiKey: key)                // ← SDK (Remote) (preset)
+            : RemoteProviderConfig.openAIResponses(apiKey: key)       // ← SDK (Remote) (preset); gpt-6-luna takes tools here, not on Chat Completions
         cfg.allowArbitraryModelIDs = true                            // ← SDK (Remote)
         do {
             lab.models.replace(try RemoteModelProvider(cfg))   // ← SDK  — register-or-swap by scheme

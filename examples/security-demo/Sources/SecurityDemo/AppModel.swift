@@ -29,7 +29,8 @@ enum FrontierProvider: String, CaseIterable, Identifiable {
     /// SECURITYDEMO_ANTHROPIC_MODEL / SECURITYDEMO_OPENAI_MODEL).
     var keyEnv: String { self == .anthropic ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY" }
     var modelEnv: String { self == .anthropic ? "SECURITYDEMO_ANTHROPIC_MODEL" : "SECURITYDEMO_OPENAI_MODEL" }
-    var defaultModel: String { self == .anthropic ? "claude-sonnet-4-5" : "gpt-4o" }
+    /// Providers retire models, and a retired one fails with a 404. If that happens, put a current id here.
+    var defaultModel: String { self == .anthropic ? "claude-sonnet-5-6" : "gpt-6-luna" }
 
     /// Keychain account name for a pasted API key (see `Keychain.swift`).
     var keychainAccount: String { "apiKey.\(rawValue)" }
@@ -103,7 +104,7 @@ final class AppModel {
     private func registerProvider(_ p: FrontierProvider, key: String) {
         var cfg = p == .anthropic
             ? RemoteProviderConfig.anthropic(apiKey: key)
-            : RemoteProviderConfig.openAI(apiKey: key)
+            : RemoteProviderConfig.openAIResponses(apiKey: key)   // gpt-6-luna takes tools here, not on Chat Completions
         cfg.allowArbitraryModelIDs = true
         do {
             lab.models.replace(try RemoteModelProvider(cfg))   // register-or-swap by scheme
