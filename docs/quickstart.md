@@ -4,6 +4,10 @@ This page takes you from nothing to a SwiftUI chat that talks to Apple's on-devi
 You do not need to know anything about AI. The ideas you need are explained as they come up. When it works, three
 short sections show how to give the chat a tool, a bigger model and an outside server.
 
+The chat you build here is a basic one, on purpose. To see how far the same SDK goes, try
+[LocalLM Chat](https://thisbrain.ai/locallmchat/), our free, full-featured chat app for the Mac.
+[More about it below](#4-what-next).
+
 **You need:** a Mac with Apple Silicon running macOS 27 with Apple Intelligence turned on, and Xcode 27 to build. Everything
 in the SDK works on macOS 27: Apple's on-device model, open-weight models, hosted models and Private Cloud Compute.
 Nothing is downloaded and no account or key is needed for this page.
@@ -284,11 +288,17 @@ on the Mac, link `LocalLMLabSDKInference`, add `MLXModelProvider()` to the provi
 The same code can also reach hosted models through `LocalLMLabSDKRemote`. A model that isn't downloaded yet fails with
 `.modelUnavailable` until your app downloads it: loading never downloads on its own.
 
-**Connect an outside server.** MCP, the Model Context Protocol, is a standard way for an app to find tools on a server
-someone else runs. `lab.mcp` holds your servers, and the session offers their tools to the model. Start with
+**Connect an outside server.** MCP, the Model Context Protocol, is a standard way for an AI model to use tools and data
+that live on a server someone else runs. `lab.mcp` holds your servers, and the session offers their tools to the model. Start with
 [MCP in your app](https://thisbrain.ai/locallm/mcp-sdk.html), which has a safe first setup.
 
-**Start from a complete app.** `examples/mcp-chat` is a full SwiftUI chat with servers, tool-call rows and saved
+**See a full-featured chat app.** [LocalLM Chat](https://thisbrain.ai/locallmchat/) is what a chat on this SDK can grow into,
+for longer and more involved work. It runs open-weight models on the Mac, reads and edits files in the folders you choose,
+works with your calendar, reminders and contacts, and connects to MCP servers. It picks the few tools each message needs,
+asks before it changes your files or data unless you've told it not to, and summarizes long chats so they can keep going.
+Download it to try it, or read [its source](https://github.com/ancientcomputing/locallmchat) to see how the pieces fit together.
+
+**Start from a complete example.** `examples/mcp-chat` is a full SwiftUI chat with servers, tool-call rows and saved
 conversations. `examples/repo-qa` is the smallest example, a command-line tool. [answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) is a separate open-source app that uses a hosted provider's web search.
 
 ## 5. Where to read more

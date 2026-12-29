@@ -53,6 +53,8 @@ exactly what was asked, who decided, and how it ended. Being fooled was not enou
 
 **ChatAgain**, a chat app built on the SDK and coming soon to the Mac App Store, is the worked example: it uses the
 SDK's shared chat views, which carry the cards the user answers, and follows the guide's checklist.
+[LocalLM Chat](https://thisbrain.ai/locallmchat/) uses the same views, and you can read
+[its source](https://github.com/ancientcomputing/locallmchat) to see how it asks before a change and keeps its audit trail.
 
 ## What it does not do
 

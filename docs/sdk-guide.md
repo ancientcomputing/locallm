@@ -760,7 +760,7 @@ A session needs a picker to do this; there is no default. Three come ready-made,
 
 | Picker | How it chooses | Cost |
 |---|---|---|
-| `SystemToolMatcher` | Apple's on-device model lists which sources and tools fit the message | Two small generations a turn; nothing to download. About 1.6 s at the median in ChatAgain (see [Choosing tools per turn](https://thisbrain.ai/locallm/tool-picker.html#chatagain)) |
+| `SystemToolMatcher` | Apple's on-device model lists which sources and tools fit the message | Two small generations a turn; nothing to download. The default in LocalLM Chat. About 1.6 s at the median in ChatAgain (see [Choosing tools per turn](https://thisbrain.ai/locallm/tool-picker.html#chatagain)) |
 | `DecisionToolMatcher` | A decision model, through `lab.decide` (for example OpenJev on Qwen3-4B). A hosted decider works, but then the message and your tool descriptions go to that provider | About half a second a turn with a small local decider, in our turns evaluation |
 | `KeywordToolMatcher` | No model: words in the message against server names, keywords and tool names | Fast and predictable; misses paraphrases |
 
@@ -1494,7 +1494,8 @@ and what your app must do; [MCP security in your app](https://thisbrain.ai/local
 
 ## MCP servers
 
-MCP, the Model Context Protocol, is how an app finds tools on a server someone else runs. In an app built on
+MCP, the Model Context Protocol, is a standard way for an AI model to use tools and data that live on a server
+someone else runs. In an app built on
 `LocalLMLab`, `lab.mcp` holds the servers, and the session offers their tools to the model. Servers are untrusted
 until the user says otherwise: see [Tool authorization](#tool-authorization-two-levers--which-tools-and-whether-they-ask-first)
 above and [the security guide](security-guide-for-hosts.md).

@@ -5,8 +5,8 @@ it the tools you want it to have, and watch exactly what it does: every call, to
 not hidden behind a chat bubble. It is built on the [LocalLM SDK](README.md), and it is where we test what the SDK
 does.
 
-It is a lab, not a chat app. If you want a chat, [ChatAgain](https://thisbrain.ai/locallm/) (coming soon to the Mac App
-Store) is built on the SDK's chat core.
+It is a lab, not a chat app. If you want a chat, [LocalLM Chat](https://thisbrain.ai/locallmchat/) is free, runs on your Mac and
+is built on the SDK's chat core. So is [ChatAgain](https://thisbrain.ai/locallm/), coming soon to the Mac App Store.
 
 The app (macOS 26 or later, Apple Silicon, Apple Intelligence enabled) runs Apple's on-device model, open-weight
 models you download and run on the Mac, or a hosted provider when you want a bigger one, side by side in the same

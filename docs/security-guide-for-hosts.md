@@ -756,7 +756,8 @@ the host app's job, not the SDK's:
 8. **Know what you leave on disk, and tell users** (§8).
 
 ChatAgain (coming soon to the Mac App Store) is built on the SDK's shared chat views, which carry the cards the
-user answers, and follows this checklist.
+user answers, and follows this checklist. [LocalLM Chat](https://thisbrain.ai/locallmchat/) uses the same views, and you can read
+[its source](https://github.com/ancientcomputing/locallmchat) to see how it asks before a change and keeps its audit trail.
 
 ## 11. Known limits
 
