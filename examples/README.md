@@ -5,7 +5,7 @@ Code samples for the LocalLM SDK and the LocalLM Lab app, split by which one the
 | Folder | Feature | What it shows |
 |---|---|---|
 | [api-lab/](api-lab/) | API Lab (OpenAI-compatible HTTP endpoint) | Conformance/smoke test scripts and a simple Python chat app that talk to a running LocalLM Lab server over HTTP. |
-| [localai-cli/](localai-cli/) | `localai-cli` toolkit (Python) | Calling the local AI helper binary directly via subprocess — no HTTP server, no LocalLM Lab dependency for the call itself. |
+| [localai-cli/](localai-cli/) | `localai-cli` toolkit (Python) | Calling the local AI helper binary directly via subprocess — no HTTP server. LocalLM Lab must be running. |
 | [localai-cli-swift/](localai-cli-swift/) | `localai-cli` toolkit (Swift) | Same examples as localai-cli/, in Swift. |
 | [plate-today/](plate-today/) | LocalLM SDK (Core), Path B | A native SwiftUI app linking `LocalLMLabSDKCore` directly — Calendar/Reminders connectors, a real Todoist MCP OAuth flow, and a signed path to both Developer ID distribution and the Mac App Store. Each connector gets its own hand-written `Tool` adapter. |
 | [plate-today-tools/](plate-today-tools/) | LocalLM SDK (Core), Path A | The exact same app as `plate-today/`, rebuilt on Core's ready-made `Tool`s (`GetUpcomingEventsTool`, `MCPTool`, etc.) instead of hand-written adapters — diff the two to see precisely what changes. |
@@ -13,19 +13,19 @@ Code samples for the LocalLM SDK and the LocalLM Lab app, split by which one the
 | [repo-qa-local/](repo-qa-local/) | LocalLM SDK (Core **+ Inference**) | The exact same tool as `repo-qa/`, but the answer comes from an **open-weight MLX model you download and run locally** (`mlx-community/Qwen3-8B-4bit` by default), routed through the model layer. The smallest possible model-layer + MLX example — diff the two `main.swift`s to see what the model layer adds. |
 | [workspace-buddy/](workspace-buddy/) | LocalLM SDK (Core), Path A | A local AI-assisted coding example: pick a folder, the on-device model reads/creates/edits files in it via Core's `WorkspaceTools`. Sandboxed — the security-scoped bookmark demo. |
 | [workspace-buddy-local/](workspace-buddy-local/) | LocalLM SDK (Core **+ Inference**) | The same sandboxed `.app` as `workspace-buddy/`, but with a downloadable **open-weight MLX model** routed through the model layer. The simplest example running the model layer inside **App Sandbox** (adds the `network.client` entitlement for the model download). |
-| [code-buddy/](code-buddy/) | LocalLM SDK (Core **+ Inference**) | The full model layer: a CLI coding agent running **locally-run MLX models** through `LocalLMLab` + `MLXModelProvider` (heavy/light routes, one resident at a time), Core's Workspace tools, a no-auth MCP server, and two **host-owned** `Process` tools (git, run-tests) the SDK deliberately doesn't ship. |
+| [code-buddy/](code-buddy/) | LocalLM SDK (Core **+ Inference**) | The full model layer: a CLI coding agent running **locally-run MLX models** through `LocalLMLab` + `MLXModelProvider` (heavy/light routes, one resident at a time), Core's Workspace tools, a no-auth MCP server, and two `Process` tools of the app's own (git, run-tests), which the SDK has no ready-made version of. |
 | [mlx-control-room/](mlx-control-room/) | LocalLM SDK (Core **+ Inference**) | A live control panel for an MLX model session: the sampling / prefill / pairing knobs with **gauges that prove each reaches `mlx-swift-lm`**, plus the model-pinning flow made visible — validate → download → pin, a per-model version you can **check, update, roll back** and clean up, a built-in model its developer can move to a newer version **without an app release**, and two curated model pairs (speed helper, adapter). Sandboxed `.app` with the network entitlement. |
 | [os-matrix/](os-matrix/) | LocalLM SDK (Core **+ Inference**) | One `.macOS("26.0")` CLI that runs on both macOS 26 and 27 with no source `#if` — shows `ModelAvailability.requiresOS` gating the 27-only providers. |
 | [components-demo/](components-demo/) | LocalLM SDK (`Components`) | The same SDK, via the prebuilt `LocalLMLabSDKComponents` MCP server picker UI instead of building your own. |
 | [model-chat/](model-chat/) | LocalLM SDK (Core **+ Inference** + `Components`) | The headline in the smallest app: one chat window with a model picker (Apple's on-device model or an open-weight model on this Mac) and two tools, shown as rows. Offers the download when the model isn't on disk. Start here to see model choice plus tools. |
-| [model-switch/](model-switch/) | LocalLM SDK (Core **+ Remote** + `Components`) | The online / remote providers: add a provider + API key, tick web search, switch between every configured model (on-device, PCC, Claude-4-FM, GPT, Claude online, OpenRouter) from one chat window. |
+| [model-switch/](model-switch/) | LocalLM SDK (Core **+ Remote** + `Components`) | The online / remote providers: add a provider + API key, tick web search, switch between every configured model (on-device, PCC, Claude through Apple's framework, GPT, Claude online, OpenRouter) from one chat window. |
 | [components-updates-demo/](components-updates-demo/) | LocalLM SDK (`Components`) | The model **onboarding stepper**, **update** view and **versions-on-disk** view driven by simulated sources (no network, no MLX): a failed preflight, a hash mismatch, a download, an update with the pause point, a rollback, and cleaning up old versions. |
 | [security-demo/](security-demo/) | LocalLM SDK (Core **+ Remote** + `Components`) | Tool authorization: a "Security" panel whose two controls are `Sequence.limited(toMaxImpact:)` (which tools the model sees) and `ConfirmingToolAuthorizer` + `Components.ToolConfirmationPresenter` (whether a call runs or asks first). A frontier model against a real Calendar and a real Todoist MCP server. |
 | [vistanova/](vistanova/) | LocalLM SDK (Core **+ Inference**) | A tiny local search engine: a SwiftUI app that runs web search through a Tavily MCP server on one local model and summarizes on another — by default a downloaded MLX model **shipped pinned to an exact commit** (`MLXModelProvider(pinnedRevisions:)`), so a new upstream version is never picked up silently. Also shows a hand-written `Tool` over an MCP tool, and the defenses a small model needs: verify from `session.events` that it really called the tool, probe `capabilityProbe` before trusting structured output. VistaNova also has its own project, with releases: [ancientcomputing/vistanova](https://github.com/ancientcomputing/vistanova). |
 | [aiql/](aiql/) | LocalLM SDK (Core **+ Inference**) | "Ask your data": a SwiftUI app that pulls an MCP-fronted dataset and writes the spreadsheet you asked for — `FileBackedTool` + the data verbs (`jsonToCsv` / `filterRows` / `sortRows` / …; the SDK guide's "`FileBackedTool` + the AIQL data verbs") do every row-level step so a local MLX model can't fabricate a value. Sandboxed; MCP OAuth via the `aiql://` URL scheme. |
 | [jevdk](https://github.com/ancientcomputing/jevdk) | JevDK, its own project: [ancientcomputing/jevdk](https://github.com/ancientcomputing/jevdk) | The decision API (Jev): a playground for the yes/no, choice and score questions an app asks a decision model, run on a local MLX model and on hosted Jev side by side. Source and releases are in the JevDK repo; this folder only points there. |
 | [jev-serve](https://github.com/ancientcomputing/jevdk) | jev-serve, part of the JevDK project: [ancientcomputing/jevdk](https://github.com/ancientcomputing/jevdk) | Hosted Jev's HTTP API answered by OpenJev on your Mac. Comes with the JevDK download; source and releases are in the JevDK repo. |
-| [answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | LocalLM SDK (Core **+ Remote**), its own project: [ancientcomputing/answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | An online AI provider as a search engine: a menu-bar app that gets sourced answers from Claude or OpenAI web search with your own key, and uses Apple's on-device model for simple questions. Built on SDK 2.3 today. Source is in its own repo; this folder only points there. |
+| [answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | LocalLM SDK (Core **+ Remote**), its own project: [ancientcomputing/answersearch-oss](https://github.com/ancientcomputing/answersearch-oss) | An online AI provider as a search engine: a menu-bar app that gets sourced answers from Claude or OpenAI web search with your own key, and uses Apple's on-device model for simple questions. Built on SDK 2.3 today. Source is in its own repo. |
 | [mcp-chat/](mcp-chat/) | LocalLM SDK (Core **+ Inference** + `Components` + `MCPAppsHost`), **2.0** | MCP Apps in a chat: a local MLX model (or Apple's on-device model) whose tool calls show the server's interactive widget inline in the conversation — Todoist's task list, a system monitor. The widget's own calls go through the session, so they meet the same per-server trust / approval as the model's. Streaming replies, reasoning split out, conversations that survive relaunch. Sandboxed `.app`. |
 | [tool-options/](tool-options/) | LocalLM SDK (Core **+ Inference** + `Components` + `Tools`), **3.1** | A small chat app that adds its own options to the built-in Calendar, Reminders and Contacts tools without forking them (a video-call link, a project code, work contacts), plus a find-free-time tool of its own. Every change asks first. |
 
@@ -42,7 +42,7 @@ The `localai-cli` examples require the CLI toolkit itself. `1.0.0-beta.4` throug
 `1.0.0-RC.1` shipped it as a release asset on
 [`ancientcomputing/locallm-releases`](https://github.com/ancientcomputing/locallm-releases/releases);
 from **`1.0.0-GA`** on it ships as a release asset on this repo instead, alongside
-the app DMG (older versions are checked into [../toolkit/](../toolkit/)).
+the app DMG (only `0.8.0` is checked into [../toolkit/](../toolkit/)).
 See that folder's README to download and install it, and
 [thisbrain.ai/locallm/cli.html](https://thisbrain.ai/locallm/cli.html)
 for the full CLI reference.
@@ -56,8 +56,8 @@ Download LocalLM Lab from [its product page at https://thisbrain.ai/locallm](htt
 Each SDK example (everything except the `api-lab/` and `localai-cli*/` folders) is a standalone
 SwiftPM package. It resolves `LocalLMLabSDKCore` (and, where used, `LocalLMLabSDKInference` /
 `LocalLMLabSDKRemote` / `LocalLMLabSDKClaude`) as a **binary** dependency from a GitHub Release on this repo — nothing to
-download or unzip by hand. Requires **Apple Silicon** and the **Xcode 27** toolchain to build (a
-stable Xcode fails with `'v27' is unavailable`). **macOS 27 is recommended** — most of the SDK's
+download or unzip by hand. Requires **Apple Silicon** and the **Xcode 27** toolchain to build (an
+older Xcode can't build them). **macOS 27 is recommended** — most of the SDK's
 advanced model-layer features (Private Cloud Compute, open-weight/MLX, Claude, online providers)
 need it — but it isn't universal: [`os-matrix/`](os-matrix/) is built and tested to run unchanged
 on **macOS 26** too (see its README).
@@ -87,9 +87,9 @@ release has a branch of its own, whose examples build against that release.
 1. Get the code — either `git clone https://github.com/ancientcomputing/locallm`, or open the
    repo's page on **github.com**, click the green **`<> Code`** button, choose **Download ZIP**,
    and unzip. (That button is on the GitHub website, not in Xcode.)
-2. **Open it in Xcode 27 or newer.** Every example targets
-   macOS 27; an older Xcode fails with `'v27' is unavailable`. Double-clicking a project opens it
-   in your *default* Xcode, which is usually the stable one — instead, right-click the file ▸
+2. **Open it in Xcode 27 or newer.** Every example needs
+   Xcode 27 to build; an older Xcode can't build it. Double-clicking a project opens it
+   in your *default* Xcode, which may be an older one. Instead, right-click the file ▸
    **Open With ▸ Xcode**, or launch Xcode first and use **File ▸ Open**. (The
    *Xcode ▸ Settings ▸ Locations ▸ Command Line Tools* selection does **not** change this — it
    only affects the terminal `swift` / `xcodebuild`.) Then:
@@ -187,7 +187,7 @@ let knownSDKReleases: [String: SDKRelease] = [
     "3.1.1-GA": SDKRelease(url: "…/v3.1.1-GA/LocalLMLabSDKCore-3.1.1-GA.xcframework.zip",
                            checksum: "a80f981a…"),
     "3.2.0-GA": SDKRelease(url: "…/v3.2.0-GA/LocalLMLabSDKCore-3.2.0-GA.xcframework.zip",
-                           checksum: "cbf01ec4…"),
+                           checksum: "167af145…"),
 ]
 ```
 
@@ -199,9 +199,9 @@ distinct `.xcframework.zip.sha256`; don't reuse Core's for another module):
 
 ```bash
 curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKCore-3.2.0-GA.xcframework.zip.sha256
-# → cbf01ec4aa63ad1aacc83b9a5bdc6c1bb41bdc6e3b27bd63ebab4960b94dd938
+# → 167af1457eb24853611e932962344719f7144a66b7626c82b1e5ca8c3b5e8fe1
 curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKClaude-3.2.0-GA.xcframework.zip.sha256
-# → 811a8a734dfff3d0dd5841cb3669e936508d2d9ded00143777bb4043bf0810f4
+# → 6343514156a6e2470495c6ad11c8c8d436e0aee5f2310d8d3b2d865d3291bf34
 ```
 
 Then point `defaultSDKVersion` at it (works everywhere, Xcode included) or pass

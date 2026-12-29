@@ -37,8 +37,7 @@ its own.
 
 ## Quick start
 
-Do **Getting the SDK & toolchain** below first (you need Xcode 27 and the Metal
-Toolchain — one-time). Then, from this directory:
+Do **Getting the SDK & toolchain** below first (you need Xcode 27). Then, from this directory:
 
 ```bash
 swift run RepoQALocal anthropics/claude-code "What is the plugin system?"
@@ -54,7 +53,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -69,8 +68,8 @@ that one GitHub Release. `export LOCALLM_SDK_VERSION=<version>` to pin a differe
 release. **No Metal Toolchain needed** — the prebuilt Inference xcframework bundles the compiled
 `default.metallib`; you only need it if you build the SDK from source.
 
-These last only for the current terminal — re-run step 2 in each new terminal (or add both
-`export` lines to your `~/.zshrc`).
+These last only for the current terminal — re-run step 2 in each new terminal (or add the
+`export` line to your `~/.zshrc`).
 
 **3. Build:**
 
@@ -85,7 +84,7 @@ models tool-call reliably.
 
 ## Running it
 
-Assumes the two `export`s from step 2 are set in this terminal.
+Assumes the `export` from step 2 is set in this terminal.
 
 ```bash
 swift run RepoQALocal anthropics/claude-code "What is the plugin system?"
@@ -97,7 +96,7 @@ swift run RepoQALocal --apple anthropics/claude-code "What is the plugin system?
 ## In Xcode
 
 A command-line tool, so there's no `.xcodeproj` to ship (unlike the SwiftUI examples):
-**File ▸ Open → `Package.swift`**, pick the **RepoQALocal** scheme, Run — in **Xcode 27 or newer** (macOS 27 target → an older Xcode fails with `'v27' is unavailable`). Output
+**File ▸ Open → `Package.swift`**, pick the **RepoQALocal** scheme, Run — in **Xcode 27 or newer**. Output
 goes to the Xcode console.
 
 - **Set the arguments in the scheme**: **Product ▸ Scheme ▸ Edit Scheme… ▸ Run ▸ Arguments** —
@@ -197,8 +196,8 @@ building user interfaces. [...]
 ```
 
 A real, unmocked run — Qwen3-8B-4bit called Deepwiki's `ask_wiki_question` and answered from the
-repo's actual docs. (The `<think>…</think>` block is the model's own reasoning; the 1.0-beta MLX
-bridge streams it through inline — carve it out consumer-side if you want a clean answer.) The
+repo's actual docs. (The `<think>…</think>` block is the model's own reasoning; the reply
+includes it, so take it out in your app if you want a clean answer.) The
 `--apple` path was confirmed the same way against the on-device model.
 
 ## More

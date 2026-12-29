@@ -52,7 +52,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -75,7 +75,7 @@ The first `swift build` (or `swift run`) downloads the xcframework.
 
 ## Running it
 
-Assumes the two `export`s from step 2 are set in this terminal. A bare `swift run` is a real way
+Assumes the `export` from step 2 is set in this terminal. A bare `swift run` is a real way
 to use this app — not just a dev-loop shortcut (the Xcode Run below is equally fine).
 
 ```bash
@@ -86,8 +86,7 @@ swift run RepoQA facebook/react                 # no question → "what does thi
 ## In Xcode
 
 This is a command-line tool, so — unlike the SwiftUI examples — there's no `.xcodeproj` to ship:
-**File ▸ Open → `Package.swift`**, pick the **RepoQA** scheme, Run. Do it in **Xcode 27 or newer** (the manifest targets macOS 27 → an older Xcode fails with `'v27' is
-unavailable`). Output goes to the Xcode console. Two things differ from the terminal:
+**File ▸ Open → `Package.swift`**, pick the **RepoQA** scheme, Run. Do it in **Xcode 27 or newer**. Output goes to the Xcode console. Two things differ from the terminal:
 
 - **Set the arguments in the scheme**, not on a command line:
   **Product ▸ Scheme ▸ Edit Scheme… ▸ Run ▸ Arguments** → add `anthropics/claude-code` and your

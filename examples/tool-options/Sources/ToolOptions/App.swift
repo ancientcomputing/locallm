@@ -83,7 +83,7 @@ final class Chat: ObservableObject {
         let ask: @Sendable (PendingToolCall) async -> Bool
         func authorize(_ call: PendingToolCall) async -> ToolCallDecision {
             if call.impact == .read { return .allow }
-            return await ask(call) ? .allow : .deny(reason: "The user said no.")
+            return await ask(call) ? .allow : .deny(reason: "not approved")
         }
     }
 
@@ -128,15 +128,16 @@ final class Chat: ObservableObject {
             let session = try makeSession()
             let reply = try await session.respond(to: text)
             lines.append(Line(kind: .assistant, text: reply))
-            // A tool whose plug-in lacks access told the model "you'll be asked after this reply": ask now.
-            for gate in session.gatesAfterTurn {
-                if case .needsPermission(_, let name, let missing) = gate {
-                    access = AccessRequest(displayName: name, missing: missing.sorted { $0.rawValue < $1.rawValue }, message: text)
-                    lines.append(Line(kind: .note, text: "\(name) needs access to \(missing.map(\.userData).sorted().joined(separator: " and "))."))
-                }
-            }
         } catch {
             lines.append(Line(kind: .note, text: "\(error)"))
+        }
+        // A tool whose plug-in lacks access told the model "you'll be asked after this reply": ask now, after a reply that
+        // failed too.
+        for gate in session?.gatesAfterTurn ?? [] {
+            if case .needsPermission(_, let name, let missing) = gate {
+                access = AccessRequest(displayName: name, missing: missing.sorted { $0.rawValue < $1.rawValue }, message: text)
+                lines.append(Line(kind: .note, text: "\(name) needs access to \(missing.map(\.userData).sorted().joined(separator: " and "))."))
+            }
         }
     }
 

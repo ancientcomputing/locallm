@@ -4,7 +4,7 @@
 > Do not hand-edit. `reference.md`, "The reference" is the *narrative* reference; this is the check.
 > Get-only properties print as a plain `var` here (a stored `public internal(set) var`, such as the connector
 > stores, included); `reference.md` marks them `{ get }`.
-> SDK version: `"3.2.0-GA"` · generated 2026-12-27T21:26Z
+> SDK version: `"3.2.0-GA"` · generated 2026-12-29T18:40Z
 
 ## LocalLMLabSDKCore
 
@@ -425,6 +425,7 @@ public var toolNotes: (@Sendable (ToolPreparation) -> [String])?
 public var missingToolGuidance: Bool
 public var framesUntrustedContent: Bool
 public var asksBeforeSendingReadContent: Bool
+public var asksBeforeDeletingUnnamedFiles: Bool
 public var permissionAsking: PermissionAsking
 public var requestsTools: Bool
 public var notesChanges: Bool
@@ -1959,6 +1960,7 @@ public var toolContext: (@Sendable (ToolPreparation) -> String?)?
 public var sendsImagesToModel: Bool
 public var framesUntrustedContent: Bool
 public var asksBeforeSendingReadContent: Bool
+public var asksBeforeDeletingUnnamedFiles: Bool
 public var permissionAsking: PermissionAsking
 public var requestsTools: Bool
 public var notesChanges: Bool
@@ -3464,8 +3466,14 @@ public let initiator: ToolCallInitiator
 public let serverApproval: ToolApproval?
 public let impactReason: String?
 public let requiresUser: Bool
-public init(toolName: String, arguments: GeneratedContent?, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact, initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil, requiresUser: Bool = false)
+public let warnings: [ToolCallWarning]
+public init(toolName: String, arguments: GeneratedContent?, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact, initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil, requiresUser: Bool = false, warnings: [ToolCallWarning] = [])
 public var summary: PendingToolCallSummary
+public enum ToolCallWarning : String, Codable, Sendable
+case deletesUnmentionedFile
+case sendsReadText
+public init?(rawValue: String)
+public var rawValue: String
 public struct PendingToolCallSummary : Codable, Sendable, Equatable
 public let toolName: String
 public let argumentsDescription: String
@@ -3475,7 +3483,8 @@ public let initiator: ToolCallInitiator
 public let serverApproval: ToolApproval?
 public let impactReason: String?
 public let requiresUser: Bool
-public init(toolName: String, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact, initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil, requiresUser: Bool = false)
+public let warnings: [ToolCallWarning]
+public init(toolName: String, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact, initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil, requiresUser: Bool = false, warnings: [ToolCallWarning] = [])
 public init(from decoder: any Decoder) throws
 public static func == (a: PendingToolCallSummary, b: PendingToolCallSummary) -> Bool
 public func encode(to encoder: any Encoder) throws

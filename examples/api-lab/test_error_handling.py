@@ -28,7 +28,7 @@ import sys
 from openai import OpenAI, APIConnectionError, AuthenticationError, OpenAIError
 
 # --- CONFIG: edit these, or set the equivalent environment variables ---
-BASE_URL = os.environ.get("LOCALLM_BASE_URL", "http://localhost:1234/v1")
+BASE_URL = os.environ.get("LOCALLM_BASE_URL", "http://localhost:8765/v1")
 # Intentionally NOT using a real token here — that's the point of this test.
 BAD_TOKEN = "sk-locallm-this-is-not-a-real-token"
 # ------------------------------------------------------------------------

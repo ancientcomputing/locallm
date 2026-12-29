@@ -16,18 +16,17 @@ other examples do it that way.
 
 Beyond the picker, the app has no TCC-gated connectors (no Calendar/Reminders/Location) and no
 build-time feature flags — just the "Add a server" screen, per-tool/per-resource enable toggles,
-live "Tools available this session" tracking, and a "Save As…" export of what a connected server
+live "Tools available this session" tracking, a server's resources and prompts, and a "Save As…" export of what a connected server
 offers. See
 [`docs/sdk-guide.md`, "Components"](../../docs/sdk-guide.md#components-prebuilt-swiftui-mcp-servers--the-model-layer)
 for what `Components` provides and how it's meant to be dropped into your own app.
 
-Requires macOS 27+ on Apple Silicon (currently the macOS 27 beta; Xcode 27 to build).
+Runs on macOS 26 or later on Apple silicon (Xcode 27 to build).
 
 ## Getting the SDK
 
-This branch tracks `3.2.0-GA`, which needs macOS 27. Build with the **Xcode 27**
-(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`) — an older Xcode fails with
-`'v27' is unavailable`. Nothing to download by hand — `Package.swift` (both this app's and the
+This branch tracks `3.2.0-GA`. Build with **Xcode 27**
+(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`) — an older Xcode can't build it. Nothing to download by hand — `Package.swift` (both this app's and the
 sibling [`Components`](../../Components/) package it depends on) resolves `LocalLMLabSDKCore` as a
 binary dependency, building against `3.2.0-GA` by default:
 
@@ -40,7 +39,7 @@ Set `LOCALLM_SDK_VERSION` in a shell (not Xcode) to pin another published releas
 
 ## Open in Xcode and Run
 
-A committed `ComponentsDemo.xcodeproj` is the fastest look. **Open it in Xcode 27 or newer** (the target is macOS 27 → an older Xcode fails with `'v27' is unavailable`).
+A committed `ComponentsDemo.xcodeproj` is the fastest look. **Open it in Xcode 27 or newer**.
 Launch Xcode and **File ▸ Open**, or:
 
 ```bash
@@ -65,8 +64,8 @@ swift run
 
 Unlike `plate-today`, this app needs no TCC entitlements to function — the MCP server picker
 (outbound HTTPS + Keychain-backed OAuth token storage) works the same whether the binary is signed
-or not. `swift run` is enough to try the full server-add/connect/tool-enable flow; you only need
-the packaged build below to test it as a real, distributable `.app`.
+or not. `swift run` is enough for servers with no sign-in or with a token. For servers that sign in through
+the browser, run the app from Xcode or the packaged build below.
 
 ## Distributable build: `packaging/build-and-sign.sh`
 
@@ -89,7 +88,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./packaging/build-and-s
 | `NOTARIZE_APP` | No | `1` | Set to `0` to skip Apple notarization for fast local sign-and-test iteration. **The output isn't Gatekeeper-approved without notarization** (`spctl` rejects it) — fine for direct-launch testing, not for distribution. |
 | `KEYCHAIN_PROFILE` | Only if `NOTARIZE_APP=1` | — | Created once via `xcrun notarytool store-credentials <profile-name>`. `NOTARY_PROFILE` also works as a fallback name. |
 | `TEAM_ID` | No | — | Passed to `notarytool submit` if set; usually unneeded if your `KEYCHAIN_PROFILE` already implies one team. |
-| `DEVELOPER_DIR` | Yes (on macOS 27) | `/Applications/Xcode.app/Contents/Developer` | Must point at Xcode 27 (`xcode-select -p` is used if unset); an older Xcode fails with `'v27' is unavailable`. |
+| `DEVELOPER_DIR` | Yes (on macOS 27) | `/Applications/Xcode.app/Contents/Developer` | Must point at Xcode 27; an older Xcode can't build it. |
 
 There's no MAS-signing script for this app (no equivalent of `plate-today`'s
 `build-and-sign-mas.sh`) — the standard `build-and-sign.sh` above is Developer ID / Gatekeeper

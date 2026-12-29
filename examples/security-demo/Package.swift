@@ -54,7 +54,7 @@ let knownSDKReleases: [String: SDKRelease] = [
     ),
     "3.2.0-GA": SDKRelease(
         remoteURL: "https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA/LocalLMLabSDKRemote-3.2.0-GA.xcframework.zip",
-        remoteChecksum: "9c21c713282204886b86d08953c9f9221368e11403c9eef2d1f606bdfd1fb587"
+        remoteChecksum: "ccc5bd178ecf230406844ddb2c1f9f3d038996b65545d569d6f3f4a936bc9d58"
     ),
 ]
 

@@ -31,7 +31,7 @@ import time
 from openai import OpenAI, APIConnectionError, AuthenticationError, OpenAIError
 
 # --- CONFIG: edit these, or set the equivalent environment variables ---
-BASE_URL = os.environ.get("LOCALLM_BASE_URL", "http://localhost:1234/v1")
+BASE_URL = os.environ.get("LOCALLM_BASE_URL", "http://localhost:8765/v1")
 TOKEN = os.environ.get("LOCALLM_TOKEN", "sk-locallm-REPLACE-ME")
 # ------------------------------------------------------------------------
 

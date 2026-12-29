@@ -221,8 +221,9 @@ struct ToolConfirmationView: View {
                     if let alwaysAllow = extras.alwaysAllow {
                         Button("Always Allow This Tool") { alwaysAllow(); decide(true) }
                     }
+                    // After a warning about what the assistant read, Return does nothing: a yes has to be a click.
                     Button("Allow") { decide(true) }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(call.warnings.isEmpty ? .defaultAction : nil)
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -231,22 +232,28 @@ struct ToolConfirmationView: View {
         .frame(minWidth: 360)
     }
 
+    /// The delete the session warns about. It's rated as a change, since the file can be put back, but shows as what it is.
+    private var trashesFile: Bool { call.warnings.contains(.deletesUnmentionedFile) }
+
     private var icon: String {
-        switch call.impact {
+        if trashesFile { return "trash" }
+        return switch call.impact {
         case .read: "eye"
         case .destructive: "trash"
         default: "pencil"
         }
     }
     private var tint: Color {
-        switch call.impact {
+        if trashesFile { return .red }
+        return switch call.impact {
         case .read: .secondary
         case .destructive: .red
         default: .orange
         }
     }
     private var impactLabel: String {
-        switch call.impact {
+        if trashesFile { return "Moves a file to the Trash" }
+        return switch call.impact {
         case .read: "Reads data"
         case .destructive: "Deletes or overwrites data"
         default: "Changes data"

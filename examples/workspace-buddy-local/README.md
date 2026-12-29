@@ -8,7 +8,7 @@ same swap [`repo-qa-local`](../repo-qa-local) makes over `repo-qa`, using the SD
 layer**: you name a model, and it checks the model fits in memory, downloads it with a progress
 bar, loads it, and hands you a chat session.
 
-**What it highlights for SDK developers.** It's the one example that runs a downloaded model
+**What it highlights for SDK developers.** It's the simplest example that runs a downloaded model
 **inside the App Sandbox** — the combination you need for a Mac App Store app that ships local
 inference. Two things follow from that, both shown working here:
 
@@ -34,7 +34,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -191,8 +191,8 @@ copied verbatim. The differences, all in the view model:
 | `import LocalLMLabSDKCore` | `+ import LocalLMLabSDKInference` |
 | `SystemLanguageModel.default` availability check | `MLXModelProvider` + `LocalLMLab` + `lab.models.route(.local, to: …)` in `init` |
 | — | a `.downloadingModel(fraction)` state; `mlx.validate` → `mlx.download` on first run, progress into the UI |
-| `LanguageModelSession(tools: tools) { instructions }` | `lab.makeSession(route: .local, tools: tools, instructions:)` |
-| `session.respond(to:)` — awaited whole, spinner until done | `session.languageModelSession.streamResponse(to:)` — text streams in, plus a `session.events` loop for the "Reading a file…" activity line |
+| `LanguageModelSession(tools: tools) { instructions }` | `lab.makeSession(route: .local, tools: tools, instructions:, authorizer:)` |
+| `session.respond(to:)` — awaited whole, spinner until done | `session.streamResponse(to:)` — text streams in, plus a `session.events` loop for the "Reading a file…" activity line |
 | `com.apple.security.network.client` — not needed | **required** (the model download) |
 
 The `WorkspaceTools` array, the instructions, the single-turn shape, and the "no delete tool by

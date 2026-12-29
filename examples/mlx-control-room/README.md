@@ -28,8 +28,8 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 every new terminal).
 
 **1. Install Xcode 27** and run on **macOS 27**. Get Xcode from the Mac App Store or
-[developer.apple.com/xcode](https://developer.apple.com/xcode/). `Package.swift` requires
-`platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`. macOS 26 is not supported (see
+[developer.apple.com/xcode](https://developer.apple.com/xcode/). An older Xcode
+can't build this. macOS 26 is not supported (see
 [Requirements](#requirements)).
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
@@ -175,8 +175,8 @@ how it picks from that list.
   gauge reads "match".
 - **topP** (0 to 1) — keeps only the most likely candidates whose probabilities add up to this share (0.95 = the top
   95%), and discards the long tail of unlikely ones. It stops an occasional bad pick from far down the list.
-- **topK** (0 = off) — keeps only the K most likely candidates.
-- **minP** (0 = off) — drops any candidate whose probability is less than this fraction of the top candidate's. It
+- **topK** (0 = not set) — keeps only the K most likely candidates.
+- **minP** (0 = not set) — drops any candidate whose probability is less than this fraction of the top candidate's. It
   adapts: when the model is confident it trims hard, when it's unsure it keeps more options.
 - **seed** (with **fix seed**) — makes the random picks reproducible. Same prompt, same settings, same seed: same
   reply. Useful for comparing changes fairly.
@@ -196,6 +196,9 @@ Most people leave topP, topK and minP alone; they exist to tidy up what temperat
   have such a switch at all; some always reason and some never do.
 
 ### Repetition
+
+A setting left at 0 or switched off isn't sent. The model's own recommended value is used if it has one, otherwise none. That goes for
+topK and minP above too.
 
 - **repetitionPenalty** (with **penalty** and **contextSize**) — the fix for a model stuck repeating itself ("the
   the the…", or looping one sentence). Tokens used recently become less likely to be picked again; **penalty** is how

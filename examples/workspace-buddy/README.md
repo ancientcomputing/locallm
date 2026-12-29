@@ -29,7 +29,7 @@ here). Open the `.app`, click **Choose Folder…**, pick a throwaway directory, 
 **Go**. The model works for a few seconds, then the files in that folder change on disk — check
 with `git diff` or your editor.
 
-Requires macOS 27 on Apple Silicon with Apple Intelligence enabled.
+Runs on macOS 26 or later on Apple silicon with Apple Intelligence enabled.
 
 ## About the model
 
@@ -66,7 +66,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -77,8 +77,6 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 Skip it if `xcode-select -p` already points at Xcode 27 (adjust the path if yours lives elsewhere). Leaves your system default alone; lasts only for the current terminal (re-run it in each new one,
 or add it to your `~/.zshrc`). `Package.swift` builds against SDK `3.2.0-GA` with no further
 setup — `export LOCALLM_SDK_VERSION=<version>` to pin a different published release.
-(`WorkspaceAccess`/`WorkspaceTools`, this app's whole point, first shipped in SDK `0.8.0`, but on
-macOS 27 you use `1.0.0-beta.4+`.)
 
 **3. Compile-check:**
 
@@ -92,7 +90,7 @@ signed `.app` with `packaging/build-and-sign.sh` (further below).
 ## Open in Xcode and Run
 
 A committed `WorkspaceBuddy.xcodeproj` is the lowest-friction way to try it. **Open it in
-Xcode 27 or newer** (the target is macOS 27). Launch Xcode and **File ▸ Open**, or:
+Xcode 27 or newer**. Launch Xcode and **File ▸ Open**, or:
 
 ```bash
 open -a Xcode WorkspaceBuddy.xcodeproj
@@ -151,8 +149,8 @@ one entitlement is the whole story.
 
 ## What this app does, and doesn't, do
 
-- **Read** (`listWorkspaceFiles`/`readWorkspaceFile`), **create** (`writeWorkspaceFile` — fails if
-  the file already exists), and **edit** (`editWorkspaceFile` — search-and-replace, not a
+- **Read** (`listWorkspaceFiles`/`readWorkspaceFile`), **create** (`writeWorkspaceFile` — won't
+  replace an existing file unless the model asks to overwrite it), and **edit** (`editWorkspaceFile` — search-and-replace, not a
   unified-diff format) are all wired in.
 - **Delete is not wired in by default** — `DeleteWorkspaceFileTool` exists in Core, but a coding
   assistant that can delete files unprompted is a meaningfully bigger risk than one that can only

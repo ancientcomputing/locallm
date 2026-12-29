@@ -94,7 +94,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -329,9 +329,8 @@ against 14 s for the walkthrough on an M5 Max) and needs a 24 GB Mac to clear th
 The session is built with `options: SessionOptions(effort: .off)` — the Qwen3 chat template's
 thinking toggle is turned off, so the model skips its `<think>…</think>` pass and answers
 faster. The pipeline is mechanical enough (pick a tool, name a table, write one `SELECT`) that
-the reasoning trace adds latency without changing the query. A model that always reasons
-(DeepSeek-R1) would surface `unsupportedCapability` instead; on non-toggle models `.off` is a
-no-op.
+the reasoning trace adds latency without changing the query. A model that always thinks
+(DeepSeek-R1) just keeps thinking; the run doesn't fail.
 
 **Supply-chain safeguards.** The field is free text, so the app can't vet every model ahead of
 time. Instead: a **trust policy** (`MlxCommunityOnly` in `AIQLApp.swift`) refuses any repo outside

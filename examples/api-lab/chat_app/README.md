@@ -22,9 +22,8 @@ getting started with API Lab.
    export LOCALLM_TOKEN="sk-locallm-xxxxxxxxxxxx"
    ```
 
-   (Port `8765` is a common default — always double-check the actual port
-   shown in API Lab, since LocalLM Lab may pick a different one if
-   your configured port was busy.)
+   (LocalLM Lab takes the first free port from 8765. Use the one API Lab
+   shows.)
 
 5. Run it:
 

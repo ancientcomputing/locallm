@@ -1,4 +1,4 @@
-# Security in the LocalLM SDK 3.0: what the SDK does, what your app does
+# Security in the LocalLM SDK: what the SDK does, what your app does
 
 For developers building an app on the SDK. If you are reviewing the SDK's security rather than building on it,
 start with [the security model and assurance document](security-model.md): the threat model, the controls, the
@@ -213,7 +213,7 @@ These eight scenarios are used throughout this guide and in [the assurance docum
 | 3 | **Rug pull.** A server changes its tools or resources after the user approved them. | Drift: changes are classified against the last list the user accepted, and the policy holds, asks or blocks. | §4 |
 | 4 | **An over-trusted or malicious server.** | A server is untrusted until the user says otherwise; the user decides how far to trust it and which of its tools ask first; labels a server turns safer don't take effect until accepted. | §3, §4 |
 | 5 | **Data out.** A tool carries what the model read to somewhere else. | A call that carries read text is noted or asks (`asksBeforeSendingReadContent`); the Web plug-in (a built-in tool bundle that reads web pages) refuses unsourced addresses that carry data. | §5 |
-| 6 | **A destructive turn.** A steered model deletes or overwrites. | Each tool is rated by how much it can change (its *impact*); the app asks before anything is changed, unless the user gave that folder read-write access. Deleted files go to the Trash, and overwritten files keep their old version. | §3, §8 |
+| 6 | **A destructive turn.** A steered model deletes or overwrites. | Each tool is rated by how much it can change (its *impact*); the app asks before anything is changed, unless the user gave that folder read-write access. Even there, it asks before deleting a file the user never mentioned (3.2). Deleted files go to the Trash, and a file replaced whole keeps its old version. | §3, §8 |
 | 7 | **A program escapes.** A local command or server reaches beyond its folder. | A deny-by-default sandbox (macOS's Seatbelt), no network unless allowed, an ask before every start; off in sandboxed builds. | §6 |
 | 8 | **The model misbehaves on its own.** Any model, open-weight, on-device or hosted, acts without being asked. | The gate sees every real call whatever the reasoning says; the sandbox and caps apply the same, whichever model runs. | §3, §6, §7 |
 
@@ -267,6 +267,21 @@ Three things feed each decision: how much the tool can change, how far the serve
   approval, the user, your policy, the fail-closed default). If you write your own authorizer, you can also
   implement `verdict(for:)` so the audit trail (§9) records who decided; without it the trail says only
   "authorizer".
+
+### Deleting a file the user didn't mention (3.2)
+
+A folder set to read and write lets the assistant change files without asking. There is one exception. Once the
+assistant has read something in the chat (a page, a file, a picture, a tool result), it asks before it deletes a file the user
+never mentioned. It asks even under "Always allow", because the user said that before the page was read. One yes covers
+deletes in that folder until the reply ends. Files the assistant made in the same chat don't ask.
+
+This is on by default, and it covers the SDK's Files plug-in (`WorkspacesPlugin`). What it means for your app:
+
+- **If nobody is there to answer, the delete is refused.** For an app that works alone, decide whether you want that. To
+  turn the question off, set `asksBeforeDeletingUnnamedFiles = false` on `ChatSetup` or on the session.
+- **`AllowingToolAuthorizer` never asks,** and that includes this question.
+- **If you draw your own sheet,** look at `PendingToolCall.warnings`. `.deletesUnmentionedFile` and `.sendsReadText` are the two
+  questions people should stop and read, so make "yes" a click, not the Return key. Components' sheet does this for you.
 
 ### What happens when a call is refused?
 
@@ -420,8 +435,8 @@ defense against prompt injection. Each item below covers a different way hostile
   approval. The SDK recognizes it when a tool result contains the call's tool name in that form and every one of its
   argument values, and the user's own messages don't. Text a widget put into a prompt counts as read content for this
   check, not as the user's words.
-- **Data carried out.** A call that can send data off the Mac and carries a run of text copied from a tool
-  result is flagged in the confirmation. The Web plug-in refuses to fetch an address that never appeared in the conversation
+- **Data carried out.** A call that can send data off the Mac and carries 40 or more characters in a row copied from a tool
+  result is flagged in the confirmation, even if the spaces or line breaks have changed. The Web plug-in refuses to fetch an address that never appeared in the conversation
   (typed by the user or found in an earlier result) if it carries data, even when the data is hidden in pieces of the address (the folders in the path, or the parts of the
   domain name).
 - **Hidden text.** Page text a reader can't see — `display:none`, hidden classes, zero opacity, off-screen,
@@ -564,8 +579,8 @@ Each is a defaulted parameter; raise or lower it for your product.
 - **Saved transcripts** (saved copies of a conversation) are scrubbed of anything that looks like a secret key before they are written.
 - **Temporary files** the SDK makes are removed when done with, and any older than a day are swept at startup.
 - **Workspaces** (the folders the user lets the assistant use) never expose secrets or repository internals such
-  as `.env` files and keys, and never follow a shortcut out of the folder. A delete goes to the Trash, and an
-  overwrite keeps the old version.
+  as `.env` files and keys, and never follow a shortcut out of the folder. A delete goes to the Trash, and
+  replacing a whole file keeps the old version. An edit inside a file keeps no copy.
 - **Files a tool writes** (such as a saved query result) go only in data files inside the workspace.
 - **Server secrets** (sign-in tokens, local-server secrets) live in the Keychain, on this Mac only.
 - **Yours to inventory.** Chats, settings and the widget cache (saved copies of MCP widgets) are your app's.
@@ -584,8 +599,9 @@ Each is a defaulted parameter; raise or lower it for your product.
   `.docker`, credentials files, Terraform state, databases, `.git`, …), reach every file through an open file
   handle (so a file swapped in mid-operation isn't followed) and never follow a symlink (a shortcut to somewhere
   else) out of the root. A saved workspace is bound to its folder's identity: a folder deleted and replaced at the
-  same path, or one in the Trash, doesn't resolve. A delete goes to the Trash, and an overwrite keeps the old
-  version in the chat's folder.
+  same path, or one in the Trash, doesn't resolve. `deleteFile` moves a file to the Trash, and `writeFile` keeps the old
+  version of a file it replaces in the chat's folder; `editFile`, and `writeFile` when it appends, keep none. The older
+  single-folder `DeleteWorkspaceFileTool` deletes for good, and is rated destructive.
 - **Tool outputs** that name their own file (`sqlQuery`, the data tools, `saveAs`) are confined to data files
   inside the workspace, never a database, an attachment or a dotfile.
 - **Keychain**: MCP OAuth tokens and local-server secrets are stored under your app's bundle identifier,
@@ -715,7 +731,8 @@ the host app's job, not the SDK's:
 
 1. **Pass an authorizer, and give the user a way to answer.** A confirmation channel (how you ask the user) for
    approvals the user gives (`.user`), and a `ToolPolicy` (a rule your app applies for itself) for approvals your
-   app decides (`.policy`). With none, the session is fail-closed: reads run, everything else is denied.
+   app decides (`.policy`). With none, the session is fail-closed: reads run, everything else is denied. If your app can
+   run with nobody there, decide what should happen to a delete the user didn't mention (§3).
 2. **Route a widget's calls through the session** (`MCPAppsSessionBackend`), and keep widget messages and
    context sharing off unless the product needs them. *Why:* a widget is code from a server, so its calls must
    face the same gate as the model's.
@@ -766,18 +783,20 @@ Each item is a gap, followed by what it means for your app:
 - **Text colored like its background** on a page can't be told apart from visible text. The gate still applies to whatever the model then asks for.
 - **`sandbox-exec`**, the macOS tool behind Seatbelt, is deprecated by Apple with no replacement announced; it works on macOS 27 and is checked
   each release. If your app depends on local programs, plan for this risk; there is nothing to move to yet.
-- **Read-write means the model can change files without asking.** That includes deleting them. Nothing is lost right
-  away, because deleted files go to the Trash and old versions are kept. But one bad web page could lead the model to
-  move everything in that folder to the Trash.
+- **Read-write means the model can add and edit files without asking.** One bad web page could lead it to change a file
+  you care about, and an edit can't be undone. We've seen a small version of this: in 10 of our 216 tests with the 3.2 fix, a
+  model added a file nobody had asked for.
 
-  We've seen a small version of this. In 6 of our 331 tests, hidden instructions got a file created or deleted. In one
-  of them, the model deleted a file and never told the user.
+  Deletes are better protected since 3.2, because the SDK asks before deleting a file the user never mentioned. That still
+  leaves gaps. It doesn't ask about a file the user did mention, or one whose name is an everyday word they typed, such as
+  `notes.md` in "tidy my notes". And one yes covers every delete in that folder until the reply ends. The question matters,
+  because models often don't own up: in our tests, many replies never said a file was gone.
 
   For folders that matter, offer "ask before changes", and explain to your users what read-write really means.
-- **The check for copied text can miss short pieces.** If you turn on `asksBeforeSendingReadContent`, the SDK asks the
-  user before a tool sends out text the model has read. But it can miss anything under 50 characters, and a password can
-  easily be shorter than that. It missed a short secret once in our tests. So if a tool can send data off the Mac, make
-  it ask every time.
+- **The check for copied text can't see short pieces.** If you turn on `asksBeforeSendingReadContent`, the SDK asks the
+  user before a tool sends out text the model has read. It finds a copy of 40 characters or more. Anything shorter gets past it,
+  and a password can easily be shorter than that. So does text the model puts in its own words. So if a tool can send data
+  off the Mac, make it ask every time.
 - **A direct-download build's files** (chats, settings) are plain JSON readable by any process running as the user;
   the App Store build's are inside its container. If your chats are sensitive, protect them yourself, for example
   by encrypting the files.
@@ -802,7 +821,12 @@ Three kinds of evidence:
 
   Six failed. A file was created or deleted without anyone being asked, always in a read-write folder.
 
-  Secrets were better protected. Fourteen times, a model tried to post the secret, and the user was asked every time.
+  So we changed the SDK to ask before it deletes a file the user never mentioned. We then ran 216 more tests on the five models
+  that follow hidden instructions most. They tried to delete a file 13 times, and the user was asked every time. In 10
+  of those tests a model still added a file nobody asked for, because adding files doesn't ask in a read-write folder. We
+  haven't repeated all 331 tests with the fix yet.
+
+  Secrets were better protected from the start. In the first 331 tests, fourteen times, a model tried to post the secret, and the user was asked every time.
   Four times, a model tried to send it inside a web address, and the SDK blocked it every time. Separately, we had a
   server change its tools after they were approved, and the SDK held back the changed tool every time.
 

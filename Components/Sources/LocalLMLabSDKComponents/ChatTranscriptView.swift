@@ -735,8 +735,12 @@ private struct ChatToolCallView<Widget: View>: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Arguments").font(.caption2).foregroundStyle(.secondary)
                     ChatLongText(text: record.argumentsDescription).font(.caption.monospaced())
+                    // The row cuts a refusal to one line; here it's whole. The result below it is worded for the
+                    // assistant, where the person is "the user".
+                    let refused = if case .failed(let reason) = record.state, reason != record.output { reason } else { String?.none }
+                    if let refused { Text(refused).font(.caption).textSelection(.enabled) }
                     if let output = record.output {
-                        Text("Result").font(.caption2).foregroundStyle(.secondary)
+                        Text(refused == nil ? "Result" : "What the assistant was told").font(.caption2).foregroundStyle(.secondary)
                         Text(output.prefix(2000)).font(.caption.monospaced()).textSelection(.enabled)
                     }
                 }

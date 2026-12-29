@@ -57,9 +57,10 @@ let answer = try await lab.makeSession(route: "chat").respond(to: prompt)
   model that takes pictures, so **it leaves the Mac**; `.readText` sends only the text read in it. The `.openAI`,
   `.openAIResponses` and `.anthropic` presets count every model as taking pictures. `.openRouter` and `.openAICompatible`
   count none, because they also serve text-only models: say which ones see with `RemoteModel(id: "…", imageInput: true)`.
-  A picture is sent as a JPEG, at most 1,536 pixels on the long side. Pictures in tool results aren't sent.
+  A picture is sent as a JPEG, at most 1,536 pixels on the long side. One that can't be opened, such as an SVG or a damaged file, is left out and
+  the model is told. Pictures in tool results aren't sent.
 - **Web search** — set `capabilities.insert(.webSearch)` + `defaultOptions.webSearch = true`
-  (per-provider), or `SessionOptions(webSearch: true)` per turn. Works on OpenAI, Anthropic
+  (per-provider), or `SessionOptions(webSearch: true)` when you make the session. Works on OpenAI, Anthropic
   Messages, OpenRouter, and `ClaudeModelProvider` (Foundation Models). `session.events` yields
   `.serverToolCall(ServerToolActivity)` — its `.kind` is `.webSearch(queries:hits:)`, `hits`
   being `[WebHit]` (`url`/`title`/`snippet`) — so a "Searched: …" activity line doesn't need to

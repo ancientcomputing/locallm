@@ -50,7 +50,7 @@ call (`ToolStatusTextProviding`).
 ## What each option group costs
 
 Tokens each group adds when it's offered, on top of the plug-in's tools with no group (Qwen3.8 tokenizer / Apple's
-on-device count, measured 2026-11-07 with `tool-matcher-eval --tool-tokens`). An app that never needs a group saves
+on-device count, measured 2026-11-07). An app that never needs a group saves
 that much every time the plug-in is offered.
 
 | Plug-in | No group | Groups |
@@ -110,6 +110,5 @@ lab.tools.add(SystemTools.calendar(options: .standard.removing(.details).adding(
 
 - **Keep the ids and tool names.** Saved chats call tools by name; renaming one breaks the chats that used it.
 - **Wording was tuned against real model failures.** Each change was checked against request sets on Qwen3.8 and
-  Apple's on-device model (`examples/tool-matcher-eval`: `--calendar-calls`, `--reminder-calls`, `--contact-calls`).
-  Run them after a change.
-- **To add an action** (a "find free time" tool, say), fork the package: adding actions without forking isn't in 3.1.
+  Apple's on-device model. After a change of your own, try it with requests your users really make.
+- **To add an action** (a "find free time" tool, say), fork the package: adding actions without forking isn't possible yet.

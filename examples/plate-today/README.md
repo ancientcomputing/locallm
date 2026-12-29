@@ -27,19 +27,18 @@ Running a signed build (`packaging/build-and-sign.sh`, below — the plain `swif
 real Calendar/Reminders/OAuth access):
 
 1. **Launch.** macOS asks for **Calendar** then **Reminders** access — allow both.
-2. **A browser window opens** for Todoist sign-in and consent (first run only; the token is
-   reused after that, until you press Done).
+2. **A browser window opens** for Todoist sign-in and consent (the first time, and again after
+   you press Done).
 3. **The model works for a few seconds**, then a plain-language paragraph appears: today's
    meetings, what's due, what's overdue — drawn from all three sources at once, not one at a time.
-4. **Done** clears the screen and signs out of Todoist.
+4. **Done** signs out of Todoist and quits.
 
-Requires macOS 27+ on Apple Silicon with Apple Intelligence enabled (currently the macOS 27 beta; Xcode 27 to build).
+Runs on macOS 26 or later on Apple silicon with Apple Intelligence enabled (Xcode 27 to build).
 
 ## Getting the SDK
 
-This branch tracks `3.2.0-GA` — macOS 27 for everything except the on-device `system` model (macOS 26 floor). Build with the **Xcode 27**
-(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`) — an older Xcode fails with
-`'v27' is unavailable`. Nothing to download or unzip by hand — `Package.swift` resolves
+This branch tracks `3.2.0-GA` and runs on macOS 26 or later. Build with **Xcode 27**
+(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`) — an older Xcode can't build it. Nothing to download or unzip by hand — `Package.swift` resolves
 `LocalLMLabSDKCore` as a binary dependency, building against `3.2.0-GA` by default:
 
 ```bash
@@ -54,7 +53,7 @@ how to change the SDK version.
 ## Open in Xcode and Run
 
 A committed `PlateToday.xcodeproj` is the lowest-friction way to try the full app. **Open it in
-Xcode 27 or newer** (the target is macOS 27). Launch Xcode and **File ▸ Open**, or:
+Xcode 27 or newer**. Launch Xcode and **File ▸ Open**, or:
 
 ```bash
 open -a Xcode PlateToday.xcodeproj
@@ -118,12 +117,12 @@ NOTARIZE_APP=0 \
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `LOCALLM_SDK_VERSION` | No | `3.2.0-GA` | Read by `Package.swift` (not the script) — set it to build against a different published release. |
-| `APP_IDENTITY` | Yes | — | A codesigning identity — a **free** "Apple Development" one works. See the [signing table](../README.md#signing-a-app--app_identity). `SIGN_IDENTITY` also works as a fallback name. |
+| `APP_IDENTITY` | No | ad hoc | A codesigning identity — a **free** "Apple Development" one works. See the [signing table](../README.md#signing-a-app--app_identity). `SIGN_IDENTITY` also works as a fallback name. |
 | `VERSION` | No | `0.1.0` | Stamped into `CFBundleShortVersionString`/`CFBundleVersion`. |
 | `NOTARIZE_APP` | No | `1` | Set to `0` to skip Apple notarization for fast local sign-and-test iteration. **The output isn't Gatekeeper-approved without notarization** (`spctl` rejects it) — fine for direct-launch testing, not for distribution. |
 | `KEYCHAIN_PROFILE` | Only if `NOTARIZE_APP=1` | — | Created once via `xcrun notarytool store-credentials <profile-name>`. `NOTARY_PROFILE` also works as a fallback name. |
 | `TEAM_ID` | No | — | Passed to `notarytool submit` if set; usually unneeded if your `KEYCHAIN_PROFILE` already implies one team. |
-| `DEVELOPER_DIR` | Yes (on macOS 27) | `/Applications/Xcode.app/Contents/Developer` | Must point at Xcode 27 (`xcode-select -p` is used if unset); an older Xcode fails with `'v27' is unavailable`. |
+| `DEVELOPER_DIR` | Yes (on macOS 27) | `/Applications/Xcode.app/Contents/Developer` | Must point at Xcode 27; an older Xcode can't build it. |
 | `PLATETODAY_INCLUDE_LOCATION_WEATHER` | No | `0` | Build-time opt-in for the Location + Weather tools. Off by default — Location Services can be flaky, and unlike Calendar/Reminders/Contacts, its TCC grant can't be cleanly reset with `tccutil reset Location <bundle-id>` (only `tccutil reset All` or a manual System Settings removal works). |
 | `PLATETODAY_INCLUDE_CONTACTS` | No | `0` | Build-time opt-in for the Contacts connector (on-demand enrichment, not part of the default daily-summary flow — avoids an extra TCC prompt by default). |
 | `PLATETODAY_APP_SANDBOX` | No | `0` | Build-time opt-in for an App Sandbox build (proof-of-concept for Mac App Store compatibility — see `docs/sdk-guide.md`, "App Sandbox" for what's confirmed working under sandbox). |

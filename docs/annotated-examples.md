@@ -17,7 +17,7 @@ options to the built-in tools.
 | `// ← SDK (Inference)` | the MLX runtime, for local open-weight models | `code-buddy`, `repo-qa-local`, `workspace-buddy-local`, `os-matrix`, `aiql`, `vistanova`, `mlx-control-room`, `mcp-chat` |
 | `// ← SDK (Remote)` | online providers | `model-switch`, `security-demo` |
 | `// ← SDK (MCPAppsHost)` | showing an MCP server's interactive views | `mcp-chat` |
-| `// ← Components` | the prebuilt SwiftUI views | `components-demo`, `components-updates-demo`, `mcp-chat` |
+| `// ← Components` | the prebuilt SwiftUI views | `components-demo`, `components-updates-demo`, `mcp-chat`, `model-switch`, `security-demo` |
 | `// ← SDK (Path A)` | Core's ready-made tools | `plate-today-tools`, `repo-qa` |
 
 A few markers add a short note in brackets, such as `// ← SDK (type)` for a line that only names
@@ -59,7 +59,7 @@ authorizer isn't involved. [The tool authorizer](tool-authorizer.md) explains th
 
 ## How much code is this, really?
 
-Every reference app in full — the whole Swift source, not a snippet (except `vistanova`, whose section excerpts just its SDK-facing files and whose count below is the whole app). "Code" is non-blank,
+Most of the reference apps are here in full. The longer ones are excerpts, and say so; the counts below are for the whole app. "Code" is non-blank,
 non-comment lines; these examples are commented far more heavily than production code, so the
 "with comments" column roughly doubles it.
 
@@ -467,7 +467,7 @@ struct PlateTodayApp: App {
 }
 ```
 
-**Tally**: of 216 lines of actual code (excluding comments/blank lines), 21 touch the SDK directly
+**Tally**: of 220 lines of actual code (excluding comments/blank lines), 21 touch the SDK directly
 (marked above) — everything else is ordinary SwiftUI state/view code and FoundationModels session
 setup that would look the same regardless of where the tools' data comes from.
 
@@ -639,7 +639,7 @@ extension RouteName {   // ← SDK
 
 ```
 
-**Tally**: essentially the same line count as plate-today for UI/plumbing, but 124 fewer
+**Tally**: essentially the same line count as plate-today for UI/plumbing, but 123 fewer
 lines overall (67 fewer lines of code) — every hand-written `Tool` struct plate-today needed for Calendar/Reminders/
 Location/Contacts is gone, replaced by a single `Core` type each. The MCP integration keeps the
 same line count either way (`MCPTool(descriptor:manager:)` vs. a hand-written `TodoistTasksTool`
@@ -1468,10 +1468,10 @@ Task cancellation is the whole cancel story.
 
 *95 lines of code (123 with comments) — host-owned tool code; none of it is SDK API.*
 
-Not SDK code at all — this is the worked example of the **host-owned `Process` tool** pattern
-that `sdk-guide.md`, "Connectors" calls out: the SDK deliberately does **not** ship shell/git/test-runner
-tools (App Sandbox + Mac App Store can't run `Process`), so a Developer-ID CLI like this one
-implements them itself, scoped to the workspace, with its own safety policy. Zero `// ← SDK`
+Not SDK code at all — this is the worked example of the **host-owned `Process` tool** pattern:
+the SDK has no ready-made git or test tools, so a CLI like this one, distributed outside the Mac App Store,
+writes them itself, scoped to the workspace, with its own safety policy. Since 3.0, such an app can also register commands for
+the model to run in a sandbox: see [Programs run in a sandbox](sdk-guide.md#what-30-adds-to-tool-safety). Zero `// ← SDK`
 marks — it's here to show the boundary, not a touchpoint.
 
 ```swift
@@ -1788,7 +1788,7 @@ UI are elided below.*
 
 [`workspace-buddy`](#examplesworkspace-buddy) above (pick a folder, type a request, and the model edits the files in it) —
 same folder-picker, same security-scoped bookmark, same `WorkspaceTools` — but the model is an
-open-weight MLX model routed through the model layer. It is the one example that runs the
+open-weight MLX model routed through the model layer. It is the simplest example that runs the
 model layer **inside App Sandbox**, so it also needs `com.apple.security.network.client` (to fetch
 the weights on first run) on top of `workspace-buddy`'s `files.user-selected.read-write`; the
 model downloads into this app's own sandbox container. The model is **pinned** to the exact Hugging Face
@@ -2147,7 +2147,7 @@ The **online / remote providers** example
 ([Online providers](remote-providers.md)): a chat
 window that talks to Apple's on-device model, PCC, Claude-via-Foundation-Models, and any number of
 HTTP providers (GPT, Claude online, OpenRouter, OpenAI-compatible) from one `lab.makeSession`
-call, with provider-run web search. This is the only example linking a **fourth** binary,
+call, with provider-run web search. It links a **fourth** binary,
 `LocalLMLabSDKRemote.xcframework` — lines that touch it are marked `// ← SDK (Remote)`. It also
 uses `Components` for the whole settings panel (`// ← Components`); `Components` itself does *not*
 link `Remote`, so the two meet through the `RemoteProviderDraft` / `ProviderTestOutcome` data
@@ -3085,7 +3085,7 @@ doing the orchestration is the real work of this example; `WorkspaceAccess` read
 
 *The app's SDK-facing code: `TavilySearchTool.swift`, `ModelStateStore` from `Persistence.swift`,
 and `AppModel.swift` — 940 lines of code in the whole app (1,313 with comments), of which
-`AppModel` is 369. The SwiftUI views, theme, settings screen
+`AppModel` is 367. The SwiftUI views, theme, settings screen
 are plain SwiftUI/Foundation and omitted; elisions are marked
 `// …`.*
 
@@ -3393,7 +3393,7 @@ final class AppModel {
 }
 ```
 
-**Tally**: of `AppModel`'s 369 lines of code, 37 touch the SDK directly (marked above; another 8 in
+**Tally**: of `AppModel`'s 367 lines of code, 37 touch the SDK directly (marked above; another 8 in
 `TavilySearchTool` and `ModelStateStore`) — the rest is search-result parsing, thread bookkeeping
 and state. **The pin is one parameter**
 (`pinnedRevisions:` on `MLXModelProvider`) **plus two constants** — everything downstream

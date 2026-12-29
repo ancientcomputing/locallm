@@ -18,6 +18,8 @@ as in 2.0 ([`sdk-guide.md`, "Targeting macOS 26 and 27"](sdk-guide.md)).
 
 ## 2. Point your manifest at the new release
 
+This page describes the move to 3.0. Use the newest release instead, now `3.2.0-GA`: the same steps apply.
+
 Add `3.0.0-GA` to your manifest's `knownSDKReleases` with the checksums from the release's `.sha256` assets
 (tag `v3.0.0-GA`), and build with:
 
@@ -112,7 +114,7 @@ Full detail: [`sdk-guide.md`, "The model layer"](sdk-guide.md).
 - **MCP tool results are capped for the model** at 20,000 characters, with a note saying how much was cut and
   how to get less. Raise it for a model with a much bigger window, or send results whole with `0`:
   `MCPResponseLimits(maxModelResultCharacters:)`. Content a server shares for attaching is capped separately
-  (`maxAttachedContentBytes`, 32 KB by default).
+  (`maxAttachedContentBytes`, 32 MB by default).
 - **`ToolImpact` encodes as its name.** It's still `Codable`, but writes `"read"`, `"mutate"` or `"destructive"`
   where it wrote `0`, `1`, `2`, so an audit log or a saved approval says what it means. Saved numbers still
   decode. Code that reads that JSON itself, or compares the integer, must read names.

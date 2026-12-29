@@ -3,8 +3,8 @@
 **What this example is for:** showing how little OS-version branching your app actually needs in
 order to support both macOS 26 and macOS 27 from a single shipped binary. It is deliberately *not*
 a tour of what the SDK can do with a model — it does almost nothing with the models themselves (one
-tool-calling turn) so that the 26/27 pattern isn't buried under unrelated feature code. Almost every other
-example in this repo targets macOS 27 only; this is the one example that targets both.
+tool-calling turn) so that the 26/27 pattern isn't buried under unrelated feature code. Several
+examples run on both; this is the one that also links the MLX library and shows what changes on each.
 
 Run it on a macOS 26 machine and a macOS 27 machine. Same binary, different behaviour — no
 `#if os`, no separate build, just **one** `#available` check, made **once**, at provider
@@ -18,7 +18,7 @@ which OS it's actually on.
 - **Xcode 27 to build** — select it with `xcode-select`, or per command with
   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (adjust the path if yours lives elsewhere).
   The binary *runs* on macOS 26, but it's compiled with the macOS 27 SDK (the macOS-27-only
-  symbols are weak-linked). An older Xcode fails with `'v27' is unavailable`.
+  symbols are weak-linked). An older Xcode can't build it.
 - **Apple Intelligence enabled** (System Settings → *Apple Intelligence & Siri*). Without it,
   `system` reports unavailable and the prompt step errors — the availability table still prints.
 - **Network** for the `getWeather` tool (it calls Open-Meteo, a public API — no key). Offline,
@@ -45,7 +45,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run OSMatrix
 ### In Xcode
 
 A command-line tool, so there's no `.xcodeproj` to ship (unlike the SwiftUI examples):
-**File ▸ Open → `Package.swift`**, pick the **OSMatrix** scheme, Run — in **Xcode 27 or newer** (macOS 27 target → an older Xcode fails with `'v27' is unavailable`). Output
+**File ▸ Open → `Package.swift`**, pick the **OSMatrix** scheme, Run — in **Xcode 27 or newer**. Output
 goes to the Xcode console. No arguments needed for the default run; for `--download <hf-repo>` add both entries
 under **Product ▸ Scheme ▸ Edit Scheme… ▸ Run ▸ Arguments**. No signing setup — a plain CLI tool
 signs ad-hoc automatically. The point of the example is running the *same* build on a macOS 26
@@ -67,7 +67,7 @@ Model families:
 Asking the on-device model (with tools) …
 → It's 3:42 PM. Tokyo is 18°C and clear.
 
-macOS 26: open-weight (MLX) model download is unavailable — needs macOS 27.
+Open-weight (MLX) models need macOS 27 — unavailable here.
 ```
 
 **Why the `claude:sonnet5` row appears even though this example never adds Claude:** it's included

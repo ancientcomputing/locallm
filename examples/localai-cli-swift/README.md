@@ -14,8 +14,8 @@ reply on stdout.
 - send a one-shot prompt (`--run`) or a multi-turn conversation (`--chat`)
   and get the model's answer back;
 - have that answer come from tools the user has already granted in LocalLM
-  Lab — **connectors** (Calendar, Reminders, Contacts, Location, a system
-  clock, read-only filesystem access) and any **MCP server** tools they've
+  Lab — **connectors** (Calendar, Reminders, Contacts, Location, Weather, a
+  system clock, and reading and, if you allow it, changing files) and any **MCP server** tools they've
   connected — without your code touching Calendar, Keychain, OAuth, or the
   MCP protocol itself;
 - do all of this offline (for the on-device model) and without shipping or
@@ -34,12 +34,14 @@ the user picks which in the **AI Models** screen:
 | In the app | What it is |
 |---|---|
 | **Apple on-device** (`system`, the default) | Runs entirely on the Mac, offline, no setup. |
-| **Apple Private Cloud Compute** (`pcc`) | Apple's server-side model, still private; no key needed. |
 | **Claude** (`claude`) | Anthropic's Claude, once an API key is set in the app. |
 | **A local open-weight model** (`mlx:<hf-repo>`) | Any MLX-format Hugging Face model the user adds via **AI Models → Add model**; downloaded once, then run locally. |
+| **An online provider** | OpenAI, Anthropic, OpenRouter or any OpenAI-compatible server the user has set up in the app. |
 
-On **macOS 26** only **Apple on-device** (`system`) is available — Private Cloud
-Compute, Claude, and open-weight (MLX) models need macOS 27.
+Private Cloud Compute works inside the app, not from `localai-cli`.
+
+On **macOS 26** only **Apple on-device** (`system`) is available — the others
+need macOS 27.
 
 `localai-cli` always uses the model chosen in **AI Models** — the `default_model` in
 LocalLM Lab's own `~/Library/Application Support/LocalLM Lab/app-config.json`, even when
@@ -82,7 +84,7 @@ A refused call doesn't fail the request. The model is told `DENIED: …` and ans
 with `--run`, the refusal is in that call's `output` in `tool_calls`.
 
 3.0.0-GA toolkit downloads from before November 16, 2026 ignore this setting and run every call as if it
-were **Everything**. Download the toolkit again from the 3.0.0-GA release.
+were **Everything**. Download the latest toolkit.
 
 ## The example scripts
 
@@ -92,8 +94,8 @@ scripts (`swift <file>.swift`) — see *Copying it into a real app* below for
 what actually goes into your project.
 
 - **`quickstart_clock.swift`** — the smallest possible demo. Sends one
-  `--run` prompt ("what time is it?") using the `clock` connector, the only
-  connector with no macOS permission dialog. **Shows** the whole round trip —
+  `--run` prompt ("what time is it?") using the `clock` connector, which needs
+  no macOS permission. **Shows** the whole round trip —
   spawn the binary with `Process`/`Pipe`, JSON in, JSON out — with nothing to
   configure.
   *Setup:* enable **System Clock** in **Connectors**. *Run:* `swift quickstart_clock.swift`
@@ -147,7 +149,7 @@ by step, for `quickstart_clock.swift`:
    **System Clock** (no permission prompt for this one).
 5. **Get the toolkit binaries into this folder:** download
    `localai-toolkit-<version>-arm64.zip` (see Setup), double-click to unzip,
-   drag `localai-cli` and `localai-playground-run` into this folder.
+   drag everything in it, including `runtime/`, into this folder.
 6. **Run it:**
    ```bash
    swift quickstart_clock.swift
@@ -180,7 +182,7 @@ file is this repo's script-runner boilerplate, not something to copy.
    versions: `1.0.0-beta.4` through `1.0.0-RC.1` are on
    [`ancientcomputing/locallm-releases`](https://github.com/ancientcomputing/locallm-releases/releases),
    earlier ones in [`../../toolkit/`](../../toolkit/) (see that folder's README).
-3. Put both binaries in this folder (or set `LOCALAI_CLI_PATH`).
+3. Copy everything in the unzipped folder here, including `runtime/` (or set `LOCALAI_CLI_PATH`).
 
 ## Run
 

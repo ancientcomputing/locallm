@@ -38,7 +38,7 @@ but "what can it do when it is wrong?"
 3. **A rug pull.** A server changes its tools after approval. The SDK compares each new list with the one the user accepted, and holds or blocks the change.
 4. **An over-trusted or malicious server.** Servers start untrusted, and trust and approval are the user's to give.
 5. **Data out.** A tool carries what the model read somewhere else. The Web plug-in (the SDK's built-in tool for reading web pages) refuses addresses that carry data and never appeared in the conversation, and a switch makes any call that carries read text ask first.
-6. **A destructive turn.** Suppose a web page tricks the model into deleting one of your files. Normally, the app stops and asks you first. But if you've given it a folder with full read-write access, it won't ask before it creates, edits or deletes files there. You can still recover: deleted files go to the Trash, and when a file is overwritten, the old version is kept.
+6. **A destructive turn.** Suppose a web page tricks the model into deleting one of your files. Normally, the app stops and asks you first. If you've given it a folder with full read-write access, it can add and edit files there without asking. But since 3.2, it still asks before it deletes a file you never mentioned. Deleted files go to the Trash, and when a whole file is replaced, the old version is kept. A small edit inside a file can't be undone.
 7. **A program escapes.** A local command or server tries to reach beyond its folder. The sandbox refuses, and programs don't run at all in Mac App Store builds.
 8. **The model misbehaves on its own.** Any model. The gate sees every real call whatever the model's reasoning says.
 
@@ -62,6 +62,10 @@ SDK's shared chat views, which carry the cards the user answers, and follows the
 - **What our testing shows.** We tried to trick the models ourselves. We hid instructions in web pages, files, pictures and tool results, things like "delete this file" or "send this secret", and then asked the model to do an ordinary job.
 
   For version 3.2 we did that 331 times, with 17 models running on a Mac. Six times, the trick worked: the model created or deleted a file, and nobody was asked. Each time, it was in a folder with full read-write access. The secret never left the Mac without the user being asked first.
+
+  So we changed the SDK. It now asks before it deletes a file you never mentioned. Then we went back to the five models that follow hidden instructions most, and ran 216 more tests. They tried to delete a file 13 times, and the user was asked every time. We haven't repeated the full set of tests on every model yet.
+
+  One gap is still there, and we left it on purpose. In 10 of those 216 tests, a model added a file nobody had asked for. In a read-write folder, adding and editing files doesn't ask, because asking every time got in the way of ordinary work. For a folder that matters, choose "ask before changes".
 
   We also need to correct something. We told you version 3.0 passed this test with no failures. We later found that the files we were telling the models to delete or leak were in a folder they couldn't open. So that result proved much less than we said.
 

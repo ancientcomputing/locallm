@@ -1,7 +1,7 @@
 # Model Switch
 
-The reference app for [the SDK's online providers guide](../../docs/remote-providers.md)
-— AnswerSearch-shaped. Add an online AI provider with an API key, tick web search, and switch
+The reference app for [the SDK's online providers guide](../../docs/remote-providers.md).
+Add an online AI provider with an API key, tick web search, and switch
 freely between **every** configured model from one chat window and one `lab.makeSession` call site:
 
 - Apple on-device (`system`) — always present, no key
@@ -12,10 +12,10 @@ freely between **every** configured model from one chat window and one `lab.make
 
 It links `LocalLMLabSDKRemote` (the online-providers layer) as a binary and `LocalLMLabSDKCore`
 + `LocalLMLabSDKComponents` from the sibling [`Components`](../../Components/) package. MLX would
-slot in exactly as `code-buddy` links `LocalLMLabSDKInference`; left out here to keep the build
-Metal-toolchain-free.
+slot in exactly as `code-buddy` links `LocalLMLabSDKInference`; left out here to keep the example
+small.
 
-Requires macOS 27+ on Apple Silicon (currently the macOS 27 beta; Xcode 27 to build) —
+Requires macOS 27+ on Apple Silicon (Xcode 27 to build) —
 `RemoteModelProvider` is `@available(macOS 27)`.
 
 ## What you'll see
@@ -33,7 +33,7 @@ Running a packaged build (`packaging/build-and-sign.sh`, below):
    turn, send. When the model runs a provider-native search you see the queries inline and
    citation links under the answer.
 4. **Switch models mid-conversation** — the picker changes which provider the *next* turn routes
-   to; the transcript carries over.
+   to. The conversation stays on screen, but each message is sent on its own: the next model doesn't see earlier turns.
 
 **Model ids.** The *Add model id* box wants the provider's API id, not the name it shows on its
 website. Each provider writes it differently:
@@ -75,13 +75,11 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build
 ```
 
 Set `LOCALLM_SDK_VERSION` in a shell (not Xcode) to pin another published release — see
-[`../README.md`](../README.md#building--running-an-sdk-example). An older Xcode fails with
-`'v27' is unavailable`; use Xcode 27.
+[`../README.md`](../README.md#building--running-an-sdk-example). An older Xcode can't build it; use Xcode 27.
 
 ## Open in Xcode and Run
 
-A committed `ModelSwitch.xcodeproj` gives you the fastest look. **Open it in Xcode 27 or newer** — the target is macOS 27, so an older Xcode fails with `'v27' is
-unavailable`. `open` uses your default Xcode (usually the stable one), so either launch
+A committed `ModelSwitch.xcodeproj` gives you the fastest look. **Open it in Xcode 27 or newer** — an older Xcode can't build it. `open` uses your default Xcode, so either launch
 Xcode first and **File ▸ Open**, or:
 
 ```bash

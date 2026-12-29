@@ -9,7 +9,8 @@ in the SDK works on macOS 27: Apple's on-device model, open-weight models, hoste
 Nothing is downloaded and no account or key is needed for this page.
 
 *Coming from 3.0 or 3.1?* Your code builds unchanged. [What is new in 3.2](sdk-guide.md#what-is-new-in-32) lists what is
-new and the two defaults that changed: where attached pictures go, and local models' sampling.
+new and the four things that behave differently: where attached pictures go, OpenRouter models getting them only when you say so, local
+models' sampling, and a question before the assistant deletes a file the user didn't mention.
 
 *Supporting macOS 26 as well?* The first chat below works there unchanged, because Apple's on-device model runs on
 macOS 26. The other providers need macOS 27, so register them behind `#available(macOS 27, *)` and set your
@@ -112,7 +113,7 @@ curl -sL https://github.com/ancientcomputing/locallm/releases/download/v3.2.0-GA
 4. Set the app target's deployment target to macOS 27 (or 26, if you support both), then `import LocalLMLabSDKCore` in your code.
 
 The other libraries (`Inference` for open-weight models, which are models you can download and run yourself, `Remote` for hosted
-models, `Claude`, and the source libraries `Components` and `MCPAppsHost`) are added the same way when you want them. You don't need them yet.
+models, `Claude`, and the source libraries `Components`, `MCPAppsHost` and `Tools`) are added the same way when you want them. You don't need them yet.
 
 ## 2. Four words
 
@@ -272,7 +273,7 @@ saveNote tool." In `ChatView`, add `.toolConfirmationSheet(chat.confirmations)` 
 A sheet appears that names the tool (`saveNote`), says **Changes data**, shows the text, and offers **Deny** and **Allow**. Nothing is written until you
 press Allow.
 
- After **Allow**, the file `/tmp/quickstart-note.txt` holds the note and the model says it saved it. After **Deny**, the file is untouched and
+After **Allow**, the file `/tmp/quickstart-note.txt` holds the note and the model says it saved it. After **Deny**, the file is untouched and
 the model says the note wasn't approved. The `ChatView` above shows only the messages, not the tool call itself; add a `case .toolCall(let record):`
 to its `switch` to show each call and whether it ran or was refused.
 

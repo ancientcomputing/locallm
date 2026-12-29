@@ -18,7 +18,7 @@ These scripts test a running LocalLM Lab **API** endpoint using the official
 4. Either set environment variables before running any script:
 
    ```bash
-   export LOCALLM_BASE_URL="http://localhost:1234/v1"
+   export LOCALLM_BASE_URL="http://localhost:8765/v1"
    export LOCALLM_TOKEN="sk-locallm-xxxxxxxxxxxx"
    ```
 
@@ -50,8 +50,7 @@ wrong port, stale token) or something worth reporting.
 If a script can't connect at all, double check:
 - The API server is toggled **On** in LocalLM Lab
 - The port in `CONFIG`/env vars matches what's shown in API Lab
-  (remember: on localhost, LocalLM Lab may auto-pick a different port if
-  your configured one was busy — always check the Settings screen for the
-  actual port in use)
+  (LocalLM Lab takes the first free port from 8765, so use the one API Lab
+  shows)
 - The token hasn't been regenerated since you copied it
 

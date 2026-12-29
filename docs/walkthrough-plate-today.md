@@ -26,7 +26,8 @@ directly rather than following along in prose.
 > hand-write a `Tool` struct per connector for full control over its name/schema/description.
 > `plate-today` (and this walkthrough) is Path B, deliberately: doing it by hand once makes the
 > `requestAccess` → fetch → return-a-string shape visible. **For your own app, reach for Path A
-> first** — it's the same permission timing and the same TCC prompts below, with far less code.
+> first** — it's far less code. One difference: the ready-made tools don't ask for
+> permission, so your app asks before it starts the session (Step 4).
 > The matched example [`plate-today-tools`](../examples/plate-today-tools/) is this exact app
 > rebuilt on Path A — diff the two.
 
@@ -68,21 +69,21 @@ is the *only* user-visible thing that happens synchronously; everything else run
 
 First, a hard gate on model availability — if FoundationModels isn't available on this Mac, the
 flow should end immediately with a failure state, never reaching any permission prompt at all.
-Assuming it's available, your `Tool`-conforming structs are instantiated and handed to a
-`LanguageModelSession`. **No permission has been requested and no network call has been made
+Assuming it's available, your `Tool`-conforming structs are instantiated and handed to
+`lab.makeSession`. **No permission has been requested and no network call has been made
 yet** — FoundationModels doesn't invoke a tool's `call()` until it decides, during generation,
 that it needs that tool's output.
 
 `plate-today` builds this list from its own hand-written structs (Path B). The Path A equivalent
 is `let tools: [any Tool] = [GetUpcomingEventsTool(), GetUpcomingRemindersTool(), /* … */]` —
-Core's ready-made tools, no structs of your own to write; everything below (the availability
-gate, the deferred `call()`, the permission timing) is identical.
+Core's ready-made tools, no structs of your own to write; the availability gate and the
+deferred `call()` work the same way. Only the permission question moves: see Step 4.
 
 ## Step 4 — the model calls your Calendar tool, which is where the TCC prompt actually happens
 
-The permission prompt is triggered by exactly one line — inside your hand-written tool's
-`call(arguments:)` on Path B, or inside `GetUpcomingEventsTool`'s own `call()` on Path A (you
-don't write it, but it fires at the same moment — the first time the model invokes the tool):
+The permission prompt is triggered by exactly one line. On Path B it is inside your hand-written tool's
+`call(arguments:)`, so macOS asks the first time the model uses the tool. On Path A the ready-made tools never ask, so
+your app runs this line itself before it makes the session. Without it, the tool finds nothing to read:
 
 ```swift
 let access = await SystemPermissions.requestAccess(.calendar)

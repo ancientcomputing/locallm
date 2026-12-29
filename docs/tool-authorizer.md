@@ -61,6 +61,11 @@ Three things feed each decision:
   user can mark a server trusted, and set when its tools ask first.
 - **Who answers.** The user, your policy function, or a standing approval such as "always allow this tool".
 
+**Some calls ask whatever the approval says.** Since 3.2, one of them is deleting a file the user never mentioned, once the
+assistant has read something. A page it read may have put the idea there, so "always allow" isn't enough. If no one can
+answer, the delete is refused. [The security guide](security-guide-for-hosts.md#deleting-a-file-the-user-didnt-mention-32) has the
+details and how to turn it off.
+
 **What the user approved is what changes (3.1).** A tool that changes items it finds by name, such as "delete the
 event called Standup", can adopt `TargetResolvingTool` and say which items a call would change (`ToolTarget`: the
 item's identifier, and words the user recognizes). The SDK resolves them when the user is asked, resolves them again

@@ -59,8 +59,8 @@ Pick the model that you want to use. You can switch to a different model with on
 | Private Cloud Compute | Apple's servers | Yes, to Apple's Private Cloud Compute | 27 | Apple's managed PCC entitlement for your app ([details](docs/sdk-guide.md#shipping-the-model-layer-through-app-store-connect)). |
 | Hosted models (Claude, GPT, OpenRouter, any OpenAI-compatible server) | The provider's servers | Yes, to that provider | 27 | An API key from the provider. |
 
-Whichever you choose, tool calls go through the same gate: a tool that changes data asks before it runs
-([the tool authorizer](docs/tool-authorizer.md)).
+Whichever you choose, every tool call goes through the same gate, and your app decides what may run and what has to ask the
+user first ([the tool authorizer](docs/tool-authorizer.md)).
 
 ## Start here
 
@@ -82,6 +82,7 @@ Whichever you choose, tool calls go through the same gate: a tool that changes d
 | `LocalLMLabSDKClaude` | Claude through Apple's Foundation Models interface | Binary |
 | `LocalLMLabSDKComponents` | Prebuilt SwiftUI: chat views, server and model settings | Source in [Components/](Components/) |
 | `LocalLMLabSDKMCPAppsHost` | A server's own interactive views shown in a chat | Source in [MCPAppsHost/](MCPAppsHost/) |
+| `LocalLMLabSDKTools` | The Calendar, Reminders, Contacts, Weather, Clock and Location tools, ready to extend | Source in [Tools/](Tools/) |
 
 MLX models, hosted models and Private Cloud Compute need macOS 27; Apple's on-device model runs on macOS 26. The
 SDK is proven under App Sandbox, with a signed path to both Developer ID distribution and the Mac App Store.
@@ -89,14 +90,20 @@ SDK is proven under App Sandbox, with a signed path to both Developer ID distrib
 
 ## New in 3.2
 
-Code that builds against 3.1 builds unchanged, but three things behave differently: attached pictures
-go to more models, OpenRouter models get them only when you say so, and local models use their maker's sampling settings.
+Code that builds against 3.1 builds unchanged, but four things behave differently: attached pictures
+go to more models, OpenRouter models get them only when you say so, local models use their maker's sampling settings, and
+the assistant asks before it deletes a file the user didn't mention.
 
 - **Pictures go to any model that sees them:** local vision models, Claude, and OpenAI's and Anthropic's models, not only
   Apple's. With a hosted model the picture leaves the Mac; `ChatSetup.images = .readText` keeps it here.
 - **The prompt cache holds pictures,** so a chat with one stays fast on a local model.
-- **More local models:** Muse Glimmer, Mistral 5 Nano, Dory 2.0 and Spark X2.6, and pictures on Qwen4 and Nemotron 3.5 Super.
+- **More local models:** Muse Glimmer, Mistral 5 Nano, Dory 2.0, Spark X2.6 and Qwen3.8-Flash-Next, and pictures on Qwen4 and
+  Nemotron 3.5 Super. Downloads are faster, and one that stops picks up where it was.
 - **A long chat can search its earlier turns** after it has been compacted (off by default).
+- **Safer file deletes:** hidden instructions in a page can no longer send a file the user never mentioned to the Trash without
+  a question. If your app runs with nobody to answer, those deletes are refused. Edits and new files in a read-write folder
+  still don't ask, so use "ask before changes" for folders that matter.
+- **Fewer good replies cut off:** 3.1 could stop an answer that spelled a word out, or one in Hindi or Korean, as broken text.
 
 See [What is new in 3.2](docs/sdk-guide.md#what-is-new-in-32), and the [CHANGELOG](CHANGELOG.md) for the known issues.
 
@@ -183,7 +190,7 @@ distributed, who approves tool calls, and how to check the result.
 ## About this repo and support
 
 `ancientcomputing/locallm` is the public home of the SDK's releases, documentation and examples. The SDK's source
-is closed; Components and MCPAppsHost ship as source. The 3.2.0-GA release is on the
+is closed; Components, MCPAppsHost and Tools ship as source. The 3.2.0-GA release is on the
 [3.2.0-GA branch](https://github.com/ancientcomputing/locallm/tree/3.2.0-GA).
 
 The SDK is free. ThisBrainAI also offers support agreements for teams that build on it, including security review

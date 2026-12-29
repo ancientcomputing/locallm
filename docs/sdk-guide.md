@@ -26,16 +26,20 @@ Separate guides, so this one stays readable: [open-weight models on the Mac](loc
 
 ## What is new in 3.2
 
-Code that builds against 3.1 builds unchanged. The first and third items below change what your app does without a change in
+Code that builds against 3.1 builds unchanged. The four items marked **Changed** do something different without a change in
 your code, so read them before you update. The [CHANGELOG](../CHANGELOG.md) lists every addition and the known issues.
 
-- **Attached pictures go to any model that sees them.** That was Apple's models only; now it is also local vision models,
+- **Changed: attached pictures go to any model that sees them.** That was Apple's models only; now it is also local vision models,
   Claude, and OpenAI's and Anthropic's models. **With a hosted model the picture leaves the Mac.** To keep pictures on the Mac,
-  set `ChatSetup.images = .readText`. On OpenRouter or your own endpoint, a model gets pictures only when you say it sees:
-  `RemoteModel(id: "…", imageInput: true)`. To ask what a model can do, call `lab.models.capabilities(for:)`.
+  set `ChatSetup.images = .readText`. To ask what a model can do, call `lab.models.capabilities(for:)`.
+- **Changed: OpenRouter models get pictures only when you say they see.** OpenRouter also serves text-only models, so the SDK no
+  longer assumes it. Mark the ones that see with `RemoteModel(id: "…", imageInput: true)`. Your own endpoint works the same way.
+- **Changed: the assistant asks before it deletes a file the user didn't mention,** even in a read-write folder. If your app
+  runs with nobody there to answer, those deletes are now refused: [What 3.0 adds to tool safety](#what-30-adds-to-tool-safety)
+  says how to turn it off.
 - **Chats with pictures stay fast on local models.** The prompt cache now holds pictures, so the chat isn't read again on
   every message: [The prompt cache](#the-prompt-cache-30).
-- **Local models use their maker's sampling settings** for whatever your app leaves unset, including different ones with
+- **Changed: local models use their maker's sampling settings** for whatever your app leaves unset, including different ones with
   thinking off. Replies may read differently from 3.1's. Set `temperature`, `topP` or `topK` in `SessionOptions` to choose your own.
 - **More local models,** with the prompt cache on: Muse Glimmer 30B and 1.5, Mistral 5 Nano, Dory 2.0, Spark X2.6 and
   Qwen3.8-Flash-Next.
@@ -141,12 +145,13 @@ If you also want the prebuilt SwiftUI pieces (MCP server picker, OAuth waiting v
 prompt browsing, model picker, AI Models settings panel), add `Components` the same way — see
 [`examples/components-demo`](../examples/components-demo) for a working example of using it.
 
-The release carries **four xcframeworks** plus `Components` and `MCPAppsHost` as source, all keyed off the same
+The release carries **four xcframeworks** plus `Components`, `MCPAppsHost` and `Tools` as source, all keyed off the same
 `LOCALLM_SDK_VERSION`; link only the ones you use: **`Core`** (always), **`Claude`** (Claude via
 Foundation Models — forces a macOS 27 target), **`Inference`** (local open-weight / MLX models),
 **`Remote`** (online providers — GPT / Claude online / OpenRouter, see [Online providers](remote-providers.md)), and **`Components`**
 (SwiftUI, consumed as source, not an xcframework), and **`MCPAppsHost`** (a server's own interactive
-views shown in a chat, also source). `examples/code-buddy` (Core + Inference) and `examples/model-switch`
+views shown in a chat, also source), and **`LocalLMLabSDKTools`** (the Calendar, Reminders, Contacts, Weather, Clock and
+Location tools, as source you can extend). `examples/code-buddy` (Core + Inference) and `examples/model-switch`
 (Remote + Components) are the multi-binary manifest shapes to copy from.
 
 ### Targeting macOS 26 and macOS 27 from one build
@@ -346,8 +351,9 @@ let session = try lab.makeSession(route: heavyTask ? .heavy : .light, tools: myT
 ```swift
 let session = try lab.makeSession(
     route: .heavy,
-    tools: [SearchWorkspaceTool(), ApplyPatchTool(), myGitTool],
+    tools: [SearchWorkspaceTool(root: folder), ApplyPatchTool(root: folder), myGitTool],
     instructions: "You are a coding assistant.",
+    authorizer: authorizer   // who approves the tools that change files: see Tool authorization
 )
 // Run a turn — nothing here runs an agent loop:
 let answer = try await session.respond(to: task)
@@ -375,7 +381,7 @@ history, the overflow retry. `languageModelSession` is Apple's session underneat
 on it directly skips all of that; what it costs, and when it's still the right call (guided
 generation, reading the raw transcript), is in [Running a turn](#running-a-turn-and-when-to-use-languagemodelsession).
 
-**`options: SessionOptions`** carries per-call knobs — provider-native web search, sampling
+**`options: SessionOptions`** carries a session's settings — provider-native web search, sampling
 (`temperature` / `topP` / `topK` / `seed` / `maxOutputTokens`), and `effort`. `effort: .off` asks the model **not
 to think**: on the MLX tier it flips the chat template's thinking toggle for models that have
 one (the Qwen3 family). It's a *preference*, not a requirement — **`.off` never throws**: a
@@ -386,7 +392,8 @@ a no-op either way. If you need to know ahead of time whether `.off` will actual
 `ModelCapabilities.reasoningToggle` from `capabilityProbe(_:)` rather than trying `.off` and
 inspecting the result — there's no error to inspect, by design. On the remote providers `.off`
 maps to the provider default — there is no true "reasoning off" on those APIs, so pass `.low` to
-minimise it. `aiql` uses `.off` ([File-backed tools](#filebackedtool--the-aiql-data-verbs-a-mechanical-mcp-dataset--csv-pipeline)). `.low`…`.max` don't reach MLX.
+minimise it. `aiql` uses `.off` ([File-backed tools](#filebackedtool--the-aiql-data-verbs-a-mechanical-mcp-dataset--csv-pipeline)). Some local models also take a level, `.low` to `.max`: see
+[Sampling and thinking](local-models-mlx.md#sampling-and-thinking-32). On Gemma 4, any level above `.off` turns thinking on. Other local models only have on and off.
 
 **Sampling on Apple's on-device model (`system`).** The SDK maps `temperature`, `maxOutputTokens`,
 `topK` / `topP` and `seed` onto Apple's `GenerationOptions` and applies them on every
@@ -428,7 +435,7 @@ These options are applied by `respond` / `streamResponse`. A turn run on
 >
 > **Examples that use it:** every example built on `LocalLMLab` runs its turns this way;
 > [`vistanova`](../examples/vistanova/) also shows the one escape-hatch case, guided generation.
-> (The small examples that don't use `LocalLMLab` — `repo-qa`, `plate-today`, `workspace-buddy` —
+> (The small examples that don't use `LocalLMLab` — `repo-qa`, `workspace-buddy` —
 > make Apple's `LanguageModelSession` themselves; with no SDK session there is nothing to skip.)
 
 ```swift
@@ -565,6 +572,9 @@ let session = try lab.makeSession(route: .chat, restoring: saved)
 try session.hostTranscript.restore(from: shown)
 ```
 
+If the chat has pictures, save it with `ConversationStore` instead. Pictures in a saved `Transcript` come back slightly different,
+so a local model has to read the whole chat again.
+
 Restore only `shown` to show an old conversation while the model starts fresh. The restored
 transcript's entries are history: never added to `hostTranscript` again.
 
@@ -573,7 +583,7 @@ transcript's entries are history: never added to `hostTranscript` again.
 > **Use it when** your UI needs to show what's happening *around* generation — a spinner per
 > tool call, a "compacting context…" notice. Token streaming stays on
 > `session.streamResponse`; `events` carries only the rest. (A chat UI can also read tool calls
-> live from `hostTranscript` — next section.)
+> live from `hostTranscript`: see [Building a chat app](#building-a-chat-app--hosttranscript-streamresponse-turncontext).)
 >
 > **Examples that use it:** [`code-buddy`](../examples/code-buddy/)'s `→ tool` / `✓ tool` stderr
 > trace is this stream.
@@ -587,20 +597,22 @@ for await event in session.events {
         clearRunning(name, failed: failed, resultSummary: resultSummary)
     case .contextCompacted(let removed):       toast("Trimmed \(removed) old messages")
     case .modelLoadProgress(let fraction):     updateBar(fraction)   // with a local model
-    case .routeSwitched(let modelID):          statusLine = "Now on \(modelID)"
+    case .routeSwitched(_, let to):            statusLine = "Now on \(to)"
     case .serverToolCall(let activity):        showActivity(activity)   // provider-run web search — see Online providers
     @unknown default: break
     }
 }
 ```
 
-All six cases, in one place: `.toolCallStarted`/`.toolCallFinished` (client tool calls — carrying
+The main cases: `.toolCallStarted`/`.toolCallFinished` (client tool calls — carrying
 the tool's real `arguments` and a best-effort `resultSummary`/error text, not just id/name/failed,
 so you can show what the model actually sent a tool without hand-rolling your own wrapper around
 it), `.contextCompacted` (the retry-and-trim above), `.modelLoadProgress` (a local model's first
 load), `.routeSwitched` (the route this session was on just repointed to a different model —
 rare, but real if your app calls `lab.models.route(_:to:)` mid-session), and
 `.serverToolCall` (a provider running web search/fetch on its own infrastructure — [Online providers](remote-providers.md)).
+Three more: `.toolCallStillRunning` (a slow tool is still working, sent every 15 seconds), `.emptyReply` (the model stopped with
+nothing to show) and `.toolsRequested` (the model asked for a tool it wasn't given, and the turn runs again with it).
 `.toolCallStarted` / `.toolCallFinished` arrive however you run the turn; `.contextCompacted` only
 from `respond` / `streamResponse` (it's their retry), and `.serverToolCall` once
 `reconcileServerToolArtifacts()` has run — which they do for you ([Running a turn](#running-a-turn-and-when-to-use-languagemodelsession)).
@@ -624,7 +636,7 @@ from `respond` / `streamResponse` (it's their retry), and `.serverToolCall` once
   myTrim(transcript) })` — when a turn throws `contextSizeExceeded`, the SDK calls your
   `compact` hook, rebuilds the session with the smaller transcript, emits `.contextCompacted`,
   and retries. A local model's up-front refusal of a too-long prompt (`LocalLMLabError.context`,
-  [above](local-models-mlx.md#measuring-and-guarding-a-local-models-turn--usage-speed-memory-limits)) is retried the
+  [explained here](local-models-mlx.md#measuring-and-guarding-a-local-models-turn--usage-speed-memory-limits)) is retried the
   same way. Applies to turns run with `respond` / `streamResponse`; a turn run on
   `languageModelSession` directly isn't retried ([Running a turn](#running-a-turn-and-when-to-use-languagemodelsession)). With no `compact` hook it
   just rethrows.
@@ -698,7 +710,9 @@ instead of 15.
   Dory 2.0, Spark X2.6 and Qwen3.8-Flash-Next) are on straight away. Any other model gets a one-time self-test (1 to 4 seconds,
   once per model version per Mac), and a model whose memory can't be saved and rewound is reported as not supported and runs normally.
 - **It holds pictures (3.2)** on [the models checked with them](local-models-mlx.md#pictures-on-a-local-model-32). With 12 pages
-  attached, the next turn's first word came after 0.4 seconds instead of 10.9 on Muse Glimmer 1.5 (M5 Max). On any other vision
+  attached, the next turn's first word came after 0.4 seconds instead of 10.9 on Muse Glimmer 1.5 (M5 Max). A chat you go back to
+  keeps this if you save it with `ConversationStore`. If you save Apple's `Transcript` yourself, its pictures come back as slightly
+  different copies, so the chat is read again from its first picture. On any other vision
   model, a chat with a picture is read whole on every message.
 - **It doesn't change answer quality.** A restore is bit-identical to a fresh read. Against a cache-off run, wording
   can differ slightly by rounding.
@@ -864,8 +878,9 @@ ways.** The specific failure sequence (confirmed live, more than once):
 > **Examples that use them:** [`plate-today`](../examples/plate-today/) reads Calendar +
 > Reminders + Contacts via hand-written `Tool` adapters (Path B);
 > [`plate-today-tools`](../examples/plate-today-tools/) is the identical app rebuilt on
-> Core's ready-made connector `Tool`s (Path A) — diff the two. Neither wires the write
-> methods; those ship but aren't demonstrated in an example yet.
+> Core's ready-made connector `Tool`s (Path A) — diff the two. Both only read.
+> For tools that add, change or delete, see [`security-demo`](../examples/security-demo/) (Calendar) and
+> [`tool-options`](../examples/tool-options/) (Calendar, Reminders and Contacts).
 
 Core ships four permission-gated connectors, each wrapping the relevant system framework
 (EventKit for Calendar/Reminders, Contacts, CoreLocation) with the request/status/error handling
@@ -976,7 +991,8 @@ let session = try lab.makeSession(route: .chat, tools: tools)   // both only rea
 
 - **`ClockTool`** returns the current wall-clock date/time — fully local, no network.
 - **`WeatherTool`** takes a place name and returns current conditions + a 7-day forecast, via
-  Open-Meteo (keyless, no API key to manage). The one network call among these two.
+  Open-Meteo (keyless, no API key to manage). If Open-Meteo doesn't answer, the place's coordinates go to MET Norway's free
+  service instead, so name both in your privacy policy. The clock never uses the network.
 
 Both accept an optional custom `description` in their initializer (`ClockTool(description:
 "...")`) if you want to override how the model sees the tool — otherwise each falls back to its own
@@ -1206,7 +1222,7 @@ the folder as a trust boundary shared with everything that can write to it.
 
 **How much work one call can do.** `WorkspaceLimits` bounds it; every operation and every
 workspace tool takes `limits:`. Defaults: `readFile` reads at most 8 MiB off disk (`maxReadBytes`)
-and returns at most 2,000,000 characters (`maxReturnedCharacters`), cutting at a character
+and returns at most 50,000 characters (`maxReturnedCharacters`), cutting at a character
 boundary and pointing the model at `readFileRange`; `editFile`, `applyPatch` and `search` won't
 process a file over 64 MiB (`maxFileBytes`) — search skips it and says so in
 `SearchResult.skippedTooLarge`; one `search` or `readFileRange` reads at most 256 MiB in total
@@ -1234,8 +1250,8 @@ Path A ready-made Tools ship too, same shape as everywhere else in Core: `ListWo
 the root `URL` at init. `DeleteWorkspaceFileTool` isn't wired into `examples/workspace-buddy`'s
 default tool list — a coding assistant that can delete files unprompted is a meaningfully bigger
 risk than one that can only read/create/edit — but it's there if your own app wants it.
-[`code-buddy`](../examples/code-buddy/) is the example that uses the full set, including
-`SearchWorkspaceTool` and `ApplyPatchTool` for its coding-agent workflow.
+[`code-buddy`](../examples/code-buddy/) uses seven of them: all but
+`ApplyPatchTool` and `DeleteWorkspaceFileTool`.
 
 **One real gotcha, not covered by [Filesystem access](#filesystem-access-security-scoped-bookmarks-example-not-in-core)'s own example**: that section's `withFolderAccess<T>(_:)` is
 synchronous, bracketing a single, quick access. If you're handing these tools to a
@@ -1465,6 +1481,12 @@ and what your app must do; [MCP security in your app](https://thisbrain.ai/local
   written out as JSON in a result always asks; text a reader can't see is dropped; control-token text is made inert;
   links from content are marked and confirmed. `session.asksBeforeSendingReadContent = true` makes any call that carries
   read text ask first. It is off by default; we recommend it for any app whose tools can send data out.
+- **Deleting a file the user didn't mention.** A read-write workspace changes files without asking, with one exception:
+  once the assistant has read something, deleting a file the user never mentioned asks first. One yes covers deletes in
+  that folder for the rest of the reply. Edits and new files don't ask. It is on by default, for the Files plug-in
+  (`WorkspacesPlugin`). If your app runs with nobody there to answer, those deletes are refused, so set
+  `asksBeforeDeletingUnnamedFiles = false` on `ChatSetup` or the session, or give the user a switch. An app that passes
+  `AllowingToolAuthorizer` isn't asked: [the security guide](security-guide-for-hosts.md#deleting-a-file-the-user-didnt-mention-32).
 - **Programs run in a sandbox**, in direct-download builds only (`ExternalPrograms`, `MCPStdioLaunch`): deny-by-default
   Seatbelt, no network unless allowed, and an ask before every start. A launch that downloads and runs code unpinned is refused.
 - **An audit stream.** `lab.audit.events()` yields a `SecurityAuditEntry` for each request, decision and outcome, which
@@ -1519,9 +1541,10 @@ The following are deliberate boundaries, not gaps waiting on a future release:
   `SessionEvent` / `DownloadEvent` / `MCPConnectionStatus` / `MCPServerError`.)
 - **No logging of prompts, responses, or tool calls.** The MCP client has `MCPDiagnostics`
   ([MCP diagnostics](mcp-guide.md#diagnostics-when-a-user-reports-an-mcp-problem)) for connection / auth / stream troubleshooting — `os.Logger` plus an opt-in event buffer
-  — but it is strictly off-content (never prompt or response text; tokens redacted). Core writes
-  no persisted trace of what the model saw or said. If your app wants that, you build and own it
-  on two streams the SDK gives you: the session's `session.events` and the security audit stream
+  — but it is strictly off-content (never prompt or response text; tokens redacted). Core
+  saves nothing about what the model saw or said unless your app turns it on: `ConversationStore` saves chats, and
+  `promptCache: .tiered()` keeps a local model's working state on disk. For a log of your own, use the
+  two streams the SDK gives you: the session's `session.events` and the security audit stream
   `lab.audit.events()` (each request, decision and outcome as a `SecurityAuditEntry`).
 
 ## App Sandbox — building for the Mac App Store

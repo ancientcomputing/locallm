@@ -26,8 +26,6 @@ Qwen3.8 27B:
 open "dist/Tool Options.app" --args --model mlx:mlx-community/Qwen3.8-27B-4bit
 ```
 
-Building MLX from source needs the Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
-
 Try:
 
 - "Add a video call with Chris on Thursday at 11, the link is https://meet.example.com/abc"

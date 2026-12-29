@@ -33,7 +33,7 @@ These paths are relative to the SDK repo. If the developer's project does not ha
 directory), read the same files from the `3.2.0-GA` branch instead:
 `https://raw.githubusercontent.com/ancientcomputing/locallm/3.2.0-GA/<path>`, for example `.../docs/api-surface.md`,
 `.../docs/tool-authorizer.md` and `.../examples/mcp-chat/Sources/...`. `AGENTS.md` at the repo root lists the rules that are
-easy to get wrong in 3.0.
+easy to get wrong in 3.x.
 
 ## Public Site
 
@@ -48,6 +48,7 @@ The public site is `https://thisbrain.ai/locallm/`. Prefer local repo docs while
 - Open tools package (3.1, source): `LocalLMLabSDKTools`, `SystemTools`, `CalendarOptions`, `ReminderOptions`, `ContactOptions`, `ToolOptionGroup`; see `Tools/README.md`.
 - Model layer: `LocalLMLab`, `ModelProvider`, `SystemModelProvider`, `PCCModelProvider`, `MLXModelProvider`, `RemoteModelProvider`, `RouteName`, `LocalLMLabSession`, `makeSession`, `download`, `validate`, `pinnedRevisions`.
 - Dynamic tools: `DynamicTools`, `ToolMatcher`, `ToolCatalog`, `ToolPlugin`, `ChatSetup`.
-- Workspace: `WorkspaceAccess`, `WorkspaceTools`, `security-scoped bookmark`, `FileBackedTool`.
+- Pictures and long chats (3.2): `ChatSetup.images`, `RemoteModel(id:imageInput:)`, `ModelCapabilities.vision`, `ChatMemoryOptions`, `setMemory`.
+- Workspace: `asksBeforeDeletingUnnamedFiles`, `WorkspaceAccess`, `WorkspaceTools`, `security-scoped bookmark`, `FileBackedTool`.
 - Components: `MCPServerPickerView`, `MCPServerManagerObservable`, `ModelPickerView`, `AIModelsSettingsView`, `ToolConfirmationPresenter`.
 - Decision models: `lab.decide`, `DecisionQuestion`, `DecisionProvider`, `OpenJevDecisionProvider`, `JevDecisionProvider`, `JevProviderConfig`, `pair(decision:generator:)`, `DecisionQuestionSet`, `DecisionAnswerSet`, `DecisionCalibration`, `evaluate(route:`.

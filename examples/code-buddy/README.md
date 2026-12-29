@@ -1,8 +1,9 @@
 # code-buddy
 
-**code-buddy is a small command-line coding assistant that runs entirely on your Mac.** A local
+**code-buddy is a small command-line coding assistant that runs its model on your Mac.** A local
 open-weight model — downloaded once from Hugging Face — reads and edits files in a project
-directory you point it at. No cloud service, no API key, nothing leaves the machine.
+directory you point it at. There's no API key to set up. It can look things up on
+DeepWiki, a public website; turn that off with `--no-mcp`.
 
 It exists as a **reference example for the LocalLM SDK**. If you're thinking about building
 your own Mac app where a local model does real work — not just chat, but calling tools, editing
@@ -12,7 +13,7 @@ you can read in one sitting. Concretely it shows:
 - **Running an open-weight model locally** through the SDK's *model layer* — you name a Hugging
   Face repo, the SDK checks it against this Mac's memory, downloads it with a progress bar, and
   runs it. Swappable per run (`--route heavy` / `--route light`).
-- **Giving the model tools it can call** — the file tools the SDK ships (read, search, patch,
+- **Giving the model tools it can call** — the file tools the SDK ships (read, search, edit,
   write a file), *plus* two more (`git`, `run_tests`) that are just extra Swift files in this
   example's source, to show how you add abilities the SDK deliberately doesn't include.
 - **Driving one task to completion** — stream the model's output, print a trace of every tool
@@ -39,7 +40,7 @@ swift run CodeBuddy <directory>              # interactive: a >> prompt per turn
 ```
 
 The model may only read and edit files *inside that directory*, using a fixed set of tools —
-list / search / read files, apply a patch, write a file, run read-only `git`, run your test
+list / search / read files, edit a file, write a file, run read-only `git`, run your test
 command. Given a task, it works it, narrating as it goes, and stops on its own when it's done.
 
 With no task it enters an interactive loop: type a request at `>>`, watch it work, get the
@@ -219,7 +220,7 @@ Omit `[task...]` to enter the interactive `>>` loop instead of running one shot.
 ## In Xcode
 
 A command-line tool, so there's no `.xcodeproj` to ship (unlike the SwiftUI examples):
-**File ▸ Open → `Package.swift`**, pick the **CodeBuddy** scheme, Run — in **Xcode 27 or newer** (macOS 27 target → an older Xcode fails with `'v27' is unavailable`). It
+**File ▸ Open → `Package.swift`**, pick the **CodeBuddy** scheme, Run — in **Xcode 27 or newer**. It
 works, with three caveats:
 
 - **Set the arguments in the scheme**: **Product ▸ Scheme ▸ Edit Scheme… ▸ Run ▸ Arguments** —
@@ -239,7 +240,7 @@ Copy-paste each step. Step 1 is one-time machine setup; step 2 sets up your term
 
 **1. Install Xcode 27.** Get it from the Mac App Store or
 [developer.apple.com/xcode](https://developer.apple.com/xcode/).
-`Package.swift` requires `platforms: [.macOS("27.0")]`, so an older Xcode fails with `'v27' is unavailable`.
+An older Xcode can't build this.
 
 **2. Point `swift` at Xcode 27** for the terminal you'll build from:
 
@@ -254,8 +255,8 @@ the MLX runtime) from that one GitHub Release. `export LOCALLM_SDK_VERSION=<vers
 different published release. **No Metal Toolchain needed** — the prebuilt Inference xcframework
 bundles the compiled `default.metallib`; you only need it if you build the SDK from source.
 
-These last only for the current terminal — re-run step 2 in each new terminal (or add both
-`export` lines to your `~/.zshrc`).
+These last only for the current terminal — re-run step 2 in each new terminal (or add the
+`export` line to your `~/.zshrc`).
 
 **3. Build:**
 
@@ -278,7 +279,7 @@ model. Weights land in `~/.cache/huggingface/hub/` — shared with
 | Host-owned `Process` tools (not from the SDK) | `git` (read-only allow-list) and `run_tests` (`--test-cmd`) in [`ProcessTools.swift`](Sources/CodeBuddy/ProcessTools.swift) — exercised by walkthrough step 5 |
 | `lab.mcp` | one no-auth MCP server (DeepWiki), auto-merged into the session's tools |
 | `LocalLMLabSession.events` | the stderr `→ tool` / `✓ tool` trace |
-| `session.languageModelSession.streamResponse` | streamed answer |
+| `session.streamResponse(to:)` | streamed answer |
 | `session.contextBudget` | printed at the end |
 
 ## Which version of the model you get
@@ -299,7 +300,7 @@ The whole point of `MLXModelProvider` is that a local model competes with everyt
 RAM. code-buddy keeps `residentModelLimit: 1` (one model resident at a time — the SDK evicts
 the other on switch) and splits work across `--route heavy` / `--route light`:
 
-- **`--light`** on a tighter machine — `Qwen2.5-3B-4bit` is ~2 GB resident vs `Qwen3-8B-4bit`'s
+- **`--route light`** on a tighter machine — `Qwen2.5-3B-4bit` is ~2 GB resident vs `Qwen3-8B-4bit`'s
   ~4.5 GB.
 - `lab.models.validate(repoID)` returns a `PreflightResult` with the model's weight + estimated
   resident footprint *before* download — check it against free RAM.
@@ -322,7 +323,7 @@ wants to use a tool it emits a structured request ("call `git` with `status`"), 
 runs it, and the result goes back to the model. code-buddy's `tools:` array (see
 `Sources/CodeBuddy/main.swift`) has three kinds:
 
-1. **Workspace file tools from the SDK** — `ReadWorkspaceFileTool`, `ApplyPatchTool`,
+1. **Workspace file tools from the SDK** — `ReadWorkspaceFileTool`, `EditWorkspaceFileTool`,
    `SearchWorkspaceTool`, and the rest. These only touch files (via `FileManager`), scoped to
    the workspace directory. The SDK ships them because they're safe to run anywhere, including
    inside the App Sandbox and the Mac App Store.
@@ -350,19 +351,20 @@ whoever builds it** — for instance, in `ProcessTools.swift`:
   `show`, `blame`, …). If the model asks to run `commit`, `push`, `checkout`, or `reset`, the
   `call(...)` method checks that set, doesn't run git, and returns the string *"Refused: not an
   allowed read-only git subcommand."* The model can only pick a subcommand and its arguments; it
-  can't add to the set. It changes files through `ApplyPatchTool`, never through git, so your
-  commit history is never touched.
+  can't add to the set. Only the first word is checked, so a few allowed commands can still change things: `git branch -D`
+  deletes a branch. Tighten the check before you use this in an app of your own.
 - **`run_tests`** — runs *exactly* the command you passed as `--test-cmd` (default `swift test`),
   in the workspace directory, with a 4-minute timeout and output truncated at 20 000 characters,
   all set as constants in that struct. The model can pass an optional test-name filter and
   nothing else.
-- Both set the subprocess's working directory to the workspace path; neither builds a command
-  from a free-form string the model supplied.
+- Both set the subprocess's working directory to the workspace path, and neither goes through a shell.
+- **Nothing asks first.** This example passes `AllowingToolAuthorizer()`, so every edit and command runs at once. An app with a window
+  should pass a `ConfirmingToolAuthorizer` instead.
 
 Want different rules — more git subcommands, a longer timeout, an extra `swiftformat` tool? You
 (the developer) edit `ProcessTools.swift` and rebuild. The SDK is not involved either way.
 
 **Building a Mac App Store app?** You can't ship `git` / `run_tests` this way — the sandbox
 blocks it. Drop those two from the `tools:` array; the model keeps every workspace file tool and
-can still read, search, and patch. Running tests or git from a sandboxed app needs a separate
+can still read, search, and edit. Running tests or git from a sandboxed app needs a separate
 design (a helper process outside the sandbox), which is beyond this example.

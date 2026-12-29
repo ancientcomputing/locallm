@@ -41,9 +41,9 @@ lets you control different ones:
 | 2. Discovery | a tool is picked for a session | fixed list |
 | **3. Activation** | **the model is told the tool exists and how to call it** | **the connector *level* → `limited(toMaxImpact:)`** |
 | **4. Invocation** | **a specific call, with specific arguments, proceeds** | **"Confirm each" → `ConfirmingToolAuthorizer`** |
-| 5. Reading | text from a tool result, an MCP resource, or a prompt lands in the model's context | not gated here yet |
+| 5. Reading | text from a tool result, an MCP resource, or a prompt lands in the model's context | not shown here |
 
-This example is stages **3 and 4** — the two the SDK ships today.
+This example is stages **3 and 4** — the two it shows.
 
 ### The invariant it protects
 
@@ -53,7 +53,7 @@ A prompt-injection line in a document can make the model *attempt* a tool call �
 `deleteCalendarEvent`. That attempt is only a request. Whether the call runs is decided by your
 policy rules or by a human at the confirmation card, never by the fact that the model tried. So
 the worst injected text can do is waste a turn (a denied call, a "couldn't do that" answer): it
-cannot make a change you didn't approve, and it cannot reach a tool the level didn't already put
+cannot make a change you didn't approve (with "Confirm each" on), and it cannot reach a tool the level didn't already put
 in the session. In the demo you see the deny half of this — deny a card and the model gets
 `DENIED: not approved` back as the tool result and moves on; the deletion never happens.
 
@@ -109,7 +109,8 @@ within ~120s auto-denies (a forgotten sheet can't pin a turn open).
 
 With **every toggle off**, both approvals are `.allow`: the model can call any tool that is in
 the session (the ones the level let through, plus the MCP tools), with whatever arguments it
-chooses, and every call runs immediately. No prompt, no denial. The demo still passes the
+chooses, and calls run immediately, except a few the SDK always asks about, such as a tool call copied from
+something the assistant read. The demo still passes the
 authorizer: since SDK 3.0, `authorizer: nil` is not "no gate" but fail-closed, so reads would
 run and every change, and every call to the untrusted Todoist server, would be denied.
 
@@ -238,9 +239,8 @@ The SDK ships the mechanism; the host owns the rest:
   designs its own.
 - TCC prompts, sandbox entitlements, a unique OAuth redirect scheme.
 
-Two later pieces aren't in this example yet: letting the model *find and switch on* tools
-itself (`search_tools`), and telling the policy when the current turn contains text from an
-untrusted source — a pasted document, an MCP resource — so it can hold back.
+The SDK does two more things this example doesn't show: picking the tools for each message (`DynamicTools`), and asking before a
+call sends out text the assistant read (`asksBeforeSendingReadContent`).
 
 ---
 

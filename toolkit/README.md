@@ -12,7 +12,7 @@ and [../examples/localai-cli-swift/](../examples/localai-cli-swift/) (Swift).
 
 ## Download
 
-Starting with `1.0.0-beta.4`, the toolkit is shipped as
+Starting with `1.0.0-GA`, the toolkit is shipped as
 release assets on
 **[github.com/ancientcomputing/locallm](https://github.com/ancientcomputing/locallm/releases)**,
 alongside the LocalLM Lab app DMG and the SDK xcframeworks.
@@ -40,11 +40,12 @@ This produces `localai-cli`, `localai-playground-run` (macOS 27),
 `localai-playground-run-compat` (macOS 26), and a `runtime/` folder holding
 the libraries and resources they load. Keep `runtime/` next to the
 executables — the folder moves as a unit — and `localai-cli` picks the right
-helper next to itself based on the OS. Put `localai-cli` on your `PATH` (or
-reference it by full path); the folder itself has to stay together.
+helper next to itself based on the OS. Call `localai-cli` by its full path: typed
+as a bare name, it looks for its helper in the folder you're in and doesn't find it.
 
-On macOS 26 only the Apple on-device model (`system`) is available; Private
-Cloud Compute, Claude, and open-weight (MLX) models need macOS 27.
+On macOS 26 only the Apple on-device model (`system`) is available; Claude, online
+providers and open-weight (MLX) models need macOS 27. Private Cloud Compute works
+inside the app, not from `localai-cli`.
 
 `localai-cli` reads `~/Library/Application Support/LocalLM Lab/app-config.json`,
 which LocalLM Lab writes from its **Connectors**, **MCP Servers**, and

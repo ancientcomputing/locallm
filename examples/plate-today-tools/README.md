@@ -42,21 +42,18 @@ for the same list). Running a signed build (`packaging/build-and-sign.sh`, below
 
 1. **Launch.** macOS asks for **Calendar** then **Reminders** access — allow both. (If built with
    `PLATETODAYTOOLS_INCLUDE_CONTACTS=1`, it also asks for **Contacts** here — see below.)
-2. **A browser window opens** for Todoist sign-in and consent (first run only; the token is
-   reused until you press Done).
+2. **A browser window opens** for Todoist sign-in and consent (the first time, and again after
+   you press Done).
 3. **The model works for a few seconds**, then a plain-language paragraph appears: today's
    meetings, what's due, what's overdue — from all sources at once, not one at a time.
-4. **Done** clears the screen and signs out of Todoist.
+4. **Done** signs out of Todoist and quits.
 
-Requires macOS 27+ on Apple Silicon with Apple Intelligence enabled (currently the macOS 27 beta; Xcode 27 to build).
+Runs on macOS 26 or later on Apple silicon with Apple Intelligence enabled (Xcode 27 to build).
 
-## Requires macOS 27 + Xcode 27
+## Requires Xcode 27
 
-This branch tracks `3.2.0-GA`. `Package.swift` is
-`platforms: [.macOS("27.0")]`. Build with the **Xcode 27**
-(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`); an older Xcode fails with
-`'v27' is unavailable`. (The ready-made connector `Tool`s this example depends on first shipped
-in `0.8.0`, but on macOS 27 you use `1.0.0-beta.4+`.)
+This branch tracks `3.2.0-GA`. Build with **Xcode 27**
+(`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`); an older Xcode can't build it.
 
 ## Getting the SDK
 
@@ -71,7 +68,7 @@ Builds against `3.2.0-GA` by default; same version mechanism as `plate-today` �
 ## Open in Xcode and Run
 
 A committed `PlateTodayTools.xcodeproj` is the lowest-friction way to try the full app. **Open it
-in Xcode 27 or newer** (the target is macOS 27). Launch Xcode and **File ▸ Open**, or:
+in Xcode 27 or newer**. Launch Xcode and **File ▸ Open**, or:
 
 ```bash
 open -a Xcode PlateTodayTools.xcodeproj

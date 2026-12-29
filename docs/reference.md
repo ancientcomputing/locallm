@@ -9,7 +9,8 @@ with what each piece is for, plus a short entry for the open tools package `Loca
 **You don't need to read this in order.** Jump to the area you need and check the signature.
 
 **3.1 additions** are marked `// 3.1` in the listings and "(3.1)" in the text. They are additive: code that builds
-against 3.0 builds unchanged. The [CHANGELOG](../CHANGELOG.md) lists them by area.
+against 3.0 builds unchanged. **3.2 additions** are marked `// 3.2` or "new in 3.2", and code that builds against 3.1 builds
+unchanged too. The [CHANGELOG](../CHANGELOG.md) lists them by area.
 
 > The machine-checked source of truth is [`api-surface.md`](api-surface.md), regenerated from the compiled
 > `.swiftinterface`s of each release. If this page and `api-surface.md` disagree, `api-surface.md` is right: please file an issue.
@@ -142,6 +143,7 @@ the host bind to it; a provider pushes changes into it. Routing guide:
     func removeProvider(scheme: String)                 // its routes then resolve .unavailable(kind: .noProvider)
     func provider(for id: ModelID) -> (any ModelProvider)?
     func availability(for id: ModelID) -> ModelAvailability
+    func capabilities(for id: ModelID) -> ModelCapabilities   // 3.2: what the owning provider knows it can do, without running it; empty when none owns it
     static let macOS27OnlySchemes: Set<String>          // ["pcc", "claude", "mlx"]
     var schemesRequiringNewerOS: [String] { get }       // those with no provider on this OS; empty on macOS 27
     var downloadableProviders: [any DownloadableModelProvider] { get }   // Components shows download UI when non-empty
@@ -194,7 +196,7 @@ back a session now and why not —
 struct ModelID: Hashable, Sendable, Codable, CustomStringConvertible, LosslessStringConvertible {
     let scheme: String        // token before the first ':' — [a-z][a-z0-9]*
     let rest: String          // after the first ':'; empty for bare ids
-    var rawValue: String      // "scheme" or "scheme:rest"
+    var rawValue: String { get }      // "scheme" or "scheme:rest"
     init?(_ raw: String)
     init?(scheme: String, rest: String = "")
     static let system: ModelID    // "system"
@@ -403,7 +405,7 @@ struct RemoteProviderConfig: Sendable, Equatable {
     static func openAI(apiKey: String, models: [RemoteModel] = []) -> RemoteProviderConfig            // chat/completions
     static func openAIResponses(apiKey: String, models: [RemoteModel] = []) -> RemoteProviderConfig   // Responses API
     static func anthropic(apiKey: String, models: [RemoteModel] = []) -> RemoteProviderConfig         // Messages API
-    static func openRouter(apiKey: String, models: [RemoteModel] = []) -> RemoteProviderConfig        // allowArbitraryModelIDs
+    static func openRouter(apiKey: String, models: [RemoteModel] = []) -> RemoteProviderConfig        // allowArbitraryModelIDs; 3.2: no .imageInput, so set RemoteModel(id:imageInput: true) on models that see
     static func openAICompatible(scheme: String, displayName: String, baseURL: URL, apiKey: String?,
                                  models: [RemoteModel] = [], allowArbitraryModelIDs: Bool = true) -> RemoteProviderConfig
 
@@ -474,7 +476,8 @@ struct MLXModelProvider: DownloadableModelProvider {
                      transcript: Transcript?) throws -> LanguageModelSession
     func makeSession(for id: ModelID, tools: [any Tool], instructions: String?,
                      transcript: Transcript?, options: SessionOptions) throws -> LanguageModelSession
-                     // uses effort == .off, the sampling knobs, prefillStepSize, maxModelCallsPerTurn, bypassPromptCache;
+                     // uses effort, the sampling knobs, prefillStepSize, maxModelCallsPerTurn, bypassPromptCache, thinkingBudget and
+                     // thinkingBudgetAnswerStart;
                      // throws .modelUnavailable if the model, its helper or its adapter isn't downloaded
     func prewarm(_ id: ModelID) async     // loads from disk only; skipped when an adapter is paired
     func waitUntilCallsEnd(conversation: String) async   // after a Stop: generation stopped, prompt cache committed
@@ -562,7 +565,7 @@ struct AdapterSpec: Sendable, Equatable {
 
 **Speed helpers without a second model** (3.1, `LocalLMLabSDKInference`). An *MTP head* is a model's own
 multi-token-prediction head: it reads the base model's hidden state, so it works only with the model it was made for
-(Qwen3.5 / Qwen3.8, Gemma 4). *Prompt lookup* drafts words copied from the conversation, for a reply that rewrites or
+(Qwen3.5 / Qwen3.8, Qwen4 35B-A3B, Ternary Bonsai 2.5, Gemma 4, Muse Glimmer 1.5). *Prompt lookup* drafts words copied from the conversation, for a reply that rewrites or
 quotes pasted text. Both need the prompt cache, are off until paired, and take effect on the next session for the
 base repo. A paired head wins over a speed-helper model, and a head the SDK recommends wins over prompt lookup.
 
@@ -616,7 +619,7 @@ protocol MLXPinStore: Sendable {            // captured pins
     func removeAllPins()
 }
 final class MLXFilePinStore: MLXPinStore, @unchecked Sendable {   // mlx-pins.json; atomic writes; a corrupt file reads empty
-    static var defaultDirectory: URL        // ~/Library/Application Support/<bundle id>/LocalLMLab
+    static var defaultDirectory: URL { get }        // ~/Library/Application Support/<bundle id>/LocalLMLab
     let fileURL: URL
     init(directory: URL? = nil, fileName: String = "mlx-pins.json")
     var lastWriteError: (any Error)? { get }   // setPin/removePin can't throw; check this
@@ -737,7 +740,7 @@ struct MLXPrefillActivity: Sendable, Equatable {   // a prompt being read (prefi
     let promptTokens: Int      // the whole conversation so far, tools and results included
     let modelCall: Int         // 1 for the first call of the turn, higher after each tool round
     let startedAt: Date
-    var readTokens: Int        // 3.1: read so far, when the prefill reports it (chunked); else 0
+    var readTokens: Int { get }        // 3.1: read so far, when the prefill reports it (chunked); else 0
     init(repoID: String, promptTokens: Int, modelCall: Int, startedAt: Date)
 }
 enum MLXPrefillMonitor {
@@ -843,8 +846,8 @@ struct LocalLMLabSession: Sendable {
     func archive() throws -> Data                   // what the user saw, incl. full results
     func restore(from data: Data) throws            // into an empty transcript; ArchiveError otherwise
     struct Entry: Identifiable, Sendable {
-        let id: String; var content: Content; let turn: Int
-        var appInstance: String?                     // set when an MCP App view sent it
+        let id: String; var content: Content { get }; let turn: Int
+        var appInstance: String? { get }                     // set when an MCP App view sent it
         enum Content: Sendable {                     // non-frozen: switch with @unknown default
             case user(String), assistant(String), reasoning(String)   // an inline <think> block becomes .reasoning
             case toolCall(ToolCallRecord)
@@ -856,16 +859,16 @@ struct LocalLMLabSession: Sendable {
 }
 struct ToolCallRecord: Identifiable, Sendable {
     let id: String                       // same as the SessionEvent id
-    var modelCallID: String?             // the model's own call id, when the model made the call
+    var modelCallID: String? { get }             // the model's own call id, when the model made the call
     let tool: ToolReference              // .mcp(server:tool:) | .host(name:) | .plugin(id:tool:) | .provider(ServerToolActivity)
     let initiator: ToolCallInitiator     // .model | .app(instance:) | .host
     let arguments: GeneratedContent?; let argumentsDescription: String
-    var state: State                     // .awaitingApproval | .running | .finished | .failed(reason:) | .denied(reason:)
-    var output: String?                  // what the model saw
+    var state: State { get }                     // .awaitingApproval | .running | .finished | .failed(reason:) | .denied(reason:)
+    var output: String? { get }                  // what the model saw
     var mcpResult: MCPToolResult? { get }   // the full result (read back from disk if spilled)
     let app: MCPAppLink?                 // the tool's MCP App view, if any
     let toolDescriptor: MCPToolDescriptor?
-    let startedAt: Date; var finishedAt: Date?
+    let startedAt: Date; var finishedAt: Date? { get }
     // + stillRunningSeconds, sourceName, impact, serverTrusted — see Chat core
 }
 enum ToolReference: Sendable, Equatable {
@@ -899,7 +902,7 @@ struct ContextBudget: Sendable, Equatable {   // a best-effort gauge — see Con
     let windowTokens: Int?          // nil when the SDK has no estimate (arbitrary downloaded weights)
     let lastInputTokens: Int        // the latest turn's last model call; 0 before the first turn
     let lastOutputTokens: Int
-    var fractionUsed: Double?       // lastInputTokens / windowTokens; nil when the window is unknown
+    var fractionUsed: Double? { get }       // lastInputTokens / windowTokens; nil when the window is unknown
     static func windowHint(for id: ModelID) -> Int?
 }
 ```
@@ -916,6 +919,8 @@ struct SessionOptions: Sendable, Equatable {
     var webSearchAllowedDomains: [String]
     var webSearchBlockedDomains: [String]
     var effort: Effort?                  // reasoning level; nil = provider default
+    // Sampling left unset, a local model uses its own generation_config.json, then what its maker recommends (3.2); with
+    // effort .off, the maker's thinking-off settings
     var temperature: Double?             // MLX, Apple on-device (0 = greedy), remote; not PCC
     var topP: Double?                    // MLX, Apple on-device (exclusive with topK there), remote
     var maxOutputTokens: Int?            // cap on the reply's tokens
@@ -923,7 +928,7 @@ struct SessionOptions: Sendable, Equatable {
     var seed: UInt64?                    // MLX + Apple on-device (needs topK/topP there); best-effort on Apple
     var topK: Int?                       // MLX + Apple on-device (exclusive with topP there)
     var minP: Double?                    // MLX only
-    var repetitionPenalty: Double?       // MLX only; nil = disabled — the loop/repeat fix
+    var repetitionPenalty: Double?       // MLX only; nil = the model's own setting, else none — the loop/repeat fix
     var repetitionContextSize: Int?      // MLX only — how far back repetitionPenalty looks
     var prefillStepSize: Int?            // MLX only — prefill chunk size; time-to-first-token, not output text.
                                          // Lowered to 512 at attention head size 256: Qwen3.8, Qwen4, Gemma 4… (CHANGELOG, 3.2)
@@ -953,6 +958,8 @@ enum SessionOptionsError: Error, LocalizedError, Equatable {   // instead of dro
 /// Reasoning effort, ordered off → max. `.off` is a real guarantee only on MLX, for toggle-capable chat templates
 /// (Qwen3 and its siblings; check ModelCapabilities.reasoningToggle). A model that always reasons keeps reasoning —
 /// `.off` never throws. Remote providers, Apple on-device and PCC treat `.off` as nil; pass `.low` to minimize there.
+/// Qwen4, Inkling 2, Muse Glimmer 1.5, Mistral 5 Nano and Dory 2.0 take a level. Muse Glimmer 1.5 and Mistral 5 Nano have no
+/// off: `.off` is their lowest. Dory 2.0 thinks less unless you pass `.high` or above.
 enum Effort: String, Sendable, Hashable, CaseIterable, Codable { case off, low, medium, high, xhigh, max }
 struct UserLocation: Sendable, Equatable, Codable {
     var city: String?; var region: String?; var country: String?; var timezone: String?
@@ -976,7 +983,7 @@ struct WebHit: Sendable, Equatable, Codable {
     init(url: String, title: String, snippet: String? = nil)
 }
 struct Citation: Sendable, Equatable, Codable, Identifiable {
-    var id: String; var url: String; var title: String; var citedText: String?
+    var id: String { get }; var url: String; var title: String; var citedText: String?
     init(url: String, title: String, citedText: String? = nil)
 }
 ```
@@ -1490,7 +1497,7 @@ struct DecisionAnswerSet: Sendable, Hashable, Codable {     // CSV: input, then 
 struct DecisionEvaluation: Sendable {   // lab.evaluate's result; a refusal counts as a miss
     struct QuestionScore: Sendable, Hashable {
         var id: String; var kind: DecisionCalibration.Sample.Kind
-        var marked: Int; var correct: Int; var refused: Int; var accuracy: Double
+        var marked: Int; var correct: Int; var refused: Int; var accuracy: Double { get }
         var meanConfidenceWhenRight: Double?; var meanConfidenceWhenWrong: Double?
     }
     struct Miss: Sendable, Hashable {
@@ -1502,7 +1509,7 @@ struct DecisionEvaluation: Sendable {   // lab.evaluate's result; a refusal coun
     var questions: [DecisionEvaluation.QuestionScore]; var misses: [DecisionEvaluation.Miss]
     var samples: [DecisionCalibration.Sample]       // feed DecisionCalibration.fit
     var decisions: Int; var totalLatency: Duration
-    var accuracy: Double; var calibration: DecisionCalibration.Measurement
+    var accuracy: Double { get }; var calibration: DecisionCalibration.Measurement { get }
     func score(_ questionID: String) -> DecisionEvaluation.QuestionScore?
 }
 ```
@@ -1528,7 +1535,7 @@ enum ToolImpact: Int, Sendable, Codable, Comparable, CaseIterable {
     case read          // reads, or transforms what the model was handed
     case mutate        // creates or changes something, recoverably
     case destructive   // deletes, or overwrites so data is lost
-    var name: String   // "read" / "mutate" / "destructive"
+    var name: String { get }   // "read" / "mutate" / "destructive"
 }
 // 3.0: ToolImpact encodes as its name ("read", "mutate", "destructive"), so a log or a saved approval says what it
 // means. The numbers 0, 1, 2 that 2.x wrote still decode.
@@ -1654,12 +1661,19 @@ struct PendingToolCall: Sendable {
     let impactReason: String?              // why this call is rated as it is ("deletes files: rm -rf build"), and any
                                            //   content-check notes; nil when the usual rating applies
     let requiresUser: Bool                 // ask the user whatever the approval: the call copies a tool call found in
-                                           //   content the model read, an image isn't read yet, or (with
-                                           //   asksBeforeSendingReadContent) it would send read text out
+                                           //   content the model read, an image isn't read yet, it deletes a file the user
+                                           //   never mentioned (3.2), or (with asksBeforeSendingReadContent) it would send
+                                           //   read text out
+    let warnings: [ToolCallWarning]        // new in 3.2: what a content check found; impactReason has the words. It doesn't
+                                           //   decide whether the call asks
     init(toolName: String, arguments: GeneratedContent?, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact,
          initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil,
-         requiresUser: Bool = false)       // public so you can build one in tests of your own authorizer
-    var summary: PendingToolCallSummary    // the Codable projection, for an authorizer in another process
+         requiresUser: Bool = false, warnings: [ToolCallWarning] = [])   // public so you can build one in tests of your own authorizer
+    var summary: PendingToolCallSummary { get }    // the Codable projection, for an authorizer in another process
+}
+enum ToolCallWarning: String, Codable, Sendable {               // new in 3.2; more may be added, so use @unknown default
+    case deletesUnmentionedFile            // it moves a file the user didn't mention to the Trash
+    case sendsReadText                     // it sends text the assistant read out of this Mac, or can
 }
 struct PendingToolCallSummary: Codable, Sendable, Equatable {   // everything but `arguments`
     let toolName: String
@@ -1670,9 +1684,10 @@ struct PendingToolCallSummary: Codable, Sendable, Equatable {   // everything bu
     let serverApproval: ToolApproval?
     let impactReason: String?
     let requiresUser: Bool                 // encoded under the key "mustAskUser"; "requiresUser" and a missing key (false) still decode
+    let warnings: [ToolCallWarning]        // empty when missing
     init(toolName: String, argumentsDescription: String, origin: ToolOrigin, impact: ToolImpact,
          initiator: ToolCallInitiator = .model, serverApproval: ToolApproval? = nil, impactReason: String? = nil,
-         requiresUser: Bool = false)
+         requiresUser: Bool = false, warnings: [ToolCallWarning] = [])
 }
 enum ToolOrigin: Sendable, Codable, Equatable {
     case host                                            // a tool you passed to makeSession(tools:)
@@ -1738,6 +1753,10 @@ final class DecisionGate: @unchecked Sendable {   // resume-once guard for a cha
 `useStandardMCPExtras` offers neither "Always allow" nor "Trust" on a call with `requiresUser`, since neither would stop
 that question.
 
+On a call with `warnings`, the sheet's Allow button doesn't answer to Return, so a yes has to be a click, and a delete the
+user didn't ask for shows a trash can and "Moves a file to the Trash". An authorizer that passes a changed copy of the call
+on should copy `warnings` too, and a sheet of your own can use them the same way.
+
 ### Content the model read
 
 Checks on what the model has read, from [Content is content](security-guide-for-hosts.md#5-content-is-content). The
@@ -1776,11 +1795,14 @@ enum ReplyLinks {   // http(s) links in a reply, in order, once each, with where
     static func sources(in text: String, context: ToolCallContext) -> [(url: URL, source: LinkSource)]
 }
 
-// Session switches (LocalLMLabSession; ChatSetup has the same two for a ChatController's sessions)
+// Session switches (LocalLMLabSession; ChatSetup has the same three for a ChatController's sessions, with framesUntrustedContent on)
 var framesUntrustedContent: Bool          // results from files, pages, programs and MCP servers reach the model inside a
                                           //   ContentFrame (about 40 tokens each); your transcript keeps the plain result. Off by default
 var asksBeforeSendingReadContent: Bool    // a call that can send data out and carries read text asks the user, even on a
                                           //   trusted server or "Always allow". Off by default: it's a note on the sheet and trust decides
+var asksBeforeDeletingUnnamedFiles: Bool  // 3.2, WorkspacesPlugin: in a read-write workspace, deleting a file the user never mentioned asks
+                                          //   once the assistant has read something, even under "Always allow". On by default; with no
+                                          //   one to ask, the file is kept. Turn it off for an app nobody is watching
 ```
 
 ### Tool drift
@@ -1826,8 +1848,8 @@ struct ToolDrift: Sendable, Equatable, Codable {   // the changes waiting for th
     let server: MCPServerID
     let changes: [ToolChange]
     let foundAt: Date
-    var needsReview: Bool       // a change is .askNow or stronger: the next turn that needs the server stops for the user
-    var blocksServer: Bool      // a change is .blockServer
+    var needsReview: Bool { get }       // a change is .askNow or stronger: the next turn that needs the server stops for the user
+    var blocksServer: Bool { get }      // a change is .blockServer
 }
 struct DriftPolicy: Sendable, Equatable {          // a kind with no action asks (.askNow)
     var actions: [ToolChange.Kind: DriftAction]
@@ -1994,7 +2016,7 @@ extension LocalLMLabSession {
 
     // what happened
     var lastToolPreparation: ToolPreparation? { get }      // nil before the first turn
-    var gatesAfterTurn: [ToolGate] { get }                 // sign-ins and reviews a server asked for during the finished turn; cleared next turn
+    var gatesAfterTurn: [ToolGate] { get }                 // sign-ins, reviews and permissions the last turn's calls need; check after a failed turn too; cleared next turn
     var lastTurnRoom: TurnRoomReport? { get }              // how the turn's tool calls fit the model's window; nil when the window is unknown
 }
 ```
@@ -2478,7 +2500,12 @@ extension TurnInfo {
 
 `respond` / `streamResponse` throw a `ToolGate` before the user's message is shown or anything is generated. Show a
 card (its text is your app's, never the model's) and, once the user has acted, send the same message again. Gates a
-server raised during a turn that finished are in `gatesAfterTurn` instead.
+call raised during the turn are in `gatesAfterTurn` instead. Check it after every turn, one that threw included: the
+model was told the user would be asked. `ChatController` does this for you.
+
+Once a call has raised a review or a sign-in, later calls that need it are refused in that turn without asking for an
+approval, since a yes couldn't run them. The call's `ToolCallRecord` has two texts: the reason in `.failed(reason:)` is
+worded for the user ("changed since you accepted it"), and `output` is what the model was told.
 
 ```swift
 enum ToolGate: Error, Sendable, Equatable, CustomStringConvertible {
@@ -3243,15 +3270,17 @@ struct WorkspacesPlugin: ToolPlugin {   // id "locallmlab.files", "Files"; retur
 }
 // Its tools take the place as an argument limited to names that exist ("what first, then where"):
 //   listFiles(workspace?, path?, depth?)              .read: a place, or the places themselves when none is named
-//   searchFiles(query, workspace?, include?)          .read: contents and names, across every place unless one is named
-//   readFile(workspace, path, fromLine?, lineCount?)  .read
+//   searchFiles(query, workspace?, include?, count?)  .read: contents and names, across every place unless one is named
+//   readFile(workspace, path, fromLine?, lineCount?)  .read; the workspace can be left out when there is a default place
 //   writeFile, editFile, deleteFile, copyFile         offered only when some place can be changed, and only for those places
 //   editFile(workspace, path, oldText?, newText?, replaceAll?, regex?, edits?, fromLine?, toLine?): by quote, or (3.1)
 //     lines fromLine…toLine as readFile numbered them, read since the file last changed
 // Access is enforced by the tools, not the prompt (see Saved workspaces): a write to a read-only workspace is refused;
 // scratch never asks; .askBeforeChanges asks for every change; .readWrite runs creates, edits and deletes (deleteFile
-// moves the file to the Trash) and asks only for an overwrite whose old version can't be kept. An overwrite in a
-// user's workspace first copies the old version into scratch, and replaces only a file read in full since it changed.
+// moves the file to the Trash) and asks for an overwrite whose old version can't be kept and, since 3.2, for a delete of a file the
+// user never mentioned once the assistant has read something (asksBeforeDeletingUnnamedFiles). writeFile over
+// a file in a user's workspace first copies the old version into scratch, and replaces only a file read in full since it
+// changed. copyFile with overwrite keeps no old version, so it is rated .destructive and asks.
 
 // One folder, the older single-root shape (the tools in "Filesystem workspace" below)
 struct WorkspacePlugin: ToolPlugin {    // id "locallmlab.workspace", "Files"; returnsUntrustedContent
@@ -3537,6 +3566,9 @@ enum Documents {
     static func load(in root: URL, path: String, limits: WorkspaceAccess.WorkspaceLimits = .default,
                      pdf reading: PDFReading = .default) async throws -> DocumentContent
     static func parse(_ text: String, format: DocumentContent.Format) -> DocumentContent   // lines, and Markdown's headings
+    // Loads Vision's text-recognition models so the first scanned page isn't the one that waits (the first call
+    // after login can take many seconds). Call it off the critical path, at launch.
+    static func prewarmTextRecognition() async
 }
 
 struct PDFReading: Sendable, Equatable {
@@ -3546,9 +3578,6 @@ struct PDFReading: Sendable, Equatable {
     var maxPages: Int                     // pages read from one document; the rest skipped and said
     init(useVision: Bool = true, maxVisionPages: Int = 60, renderDPI: CGFloat = 200, maxPages: Int = 500)
     static let `default`: PDFReading
-    // Loads Vision's text-recognition models so the first scanned page isn't the one that waits (the first call
-    // after login can take many seconds). Call it off the critical path, at launch.
-    static func prewarmTextRecognition() async
 }
 ```
 
@@ -4045,8 +4074,9 @@ struct Workspace: Sendable, Codable, Equatable, Hashable {
     enum Access: String, Sendable, Codable, CaseIterable {
         case readOnly            // list, search and read; nothing can be changed (a write is refused)
         case askBeforeChanges    // read freely; every change asks first (rated .destructive, naming the workspace)
-        case readWrite           // creates, edits and deletes (to the Trash) run; an overwrite runs once the old version
-                                 // is kept in scratch, and asks when it can't be
+        case readWrite           // creates, edits and deletes (to the Trash) run; a writeFile overwrite runs once the old
+                                 // version is kept in scratch, and asks when it can't be; a copyFile overwrite asks; 3.2: deleting a file the user never
+                                 // mentioned asks once the assistant has read something
         var label: String { get }   // "read-only", "ask before changes", "read-write": how the model and the user see it
     }
     var id: String               // the name the model uses ("notes"): letters, digits, -, _ and .; unique
@@ -4325,7 +4355,7 @@ has dealt with it.
 
     // --- turns ---
     func send(_ text: String, attachments: [URL])      // the composer's send: a caught message becomes a card; else attachments are copied in and the turn runs
-    func run(_ prompt: String, retryRejected: Bool = true)   // runs prompt as the next turn; retryRejected: an unusable tool call → run once more from before it
+    func run(_ prompt: String, retryRejected: Bool = true)   // runs prompt as the next turn; retryRejected: an unusable tool call → run once more from before it (see isRejectedToolCall)
     func sendFromWidget(_ text: String, instance: String)    // an MCP App view's ui/message, as the next turn
     func stop()                                        // Stop: cancels the turn; its cancellation is the user's, not a fault
     func regenerate()                                  // the last message again, from the conversation as it was before it
@@ -4407,7 +4437,7 @@ What a second app might choose differently comes in here. `makeSession` builds t
                                                        // before the turn and return its name, or nil
     var interceptMessage: ((String) -> ChatCard.Kind?)?   // the app's own check after intents: a card instead of a turn
     var saveModelTranscript: () -> Bool                // default true: a reopened chat continues where it left off
-    var isRejectedToolCall: ((any Error) -> Bool)?     // an unusable tool call: the turn runs once more if no tool ran; nil never
+    var isRejectedToolCall: ((any Error) -> Bool)?     // an unusable tool call: the turn runs once more if nothing was changed and no gate waits in gatesAfterTurn; nil never
     var rejectedToolCallDetail: ((any Error, LocalLMLabSession) -> String?)?   // more for the warning card (developer mode)
     var restoredTokens: (() -> Int)?                   // running count of prompt tokens restored from a cache
     var suggestServerLimit: Int                        // 2: times a held-back server is suggested per chat
@@ -4435,7 +4465,7 @@ One chat session as every SDK chat app builds it. Build one per session, because
 sessions, then call `makeSession(lab:restoring:dynamicTools:)` or hand it to `ChatConfiguration.standard`. It sets the
 session's `turnContext` (the clock, then `turnNotes`) and `toolContext` (the standard notes about the turn's tools, the
 image rule when an image is in play, then `toolNotes`). It also copies each property below onto the session member of the
-same name ([`LocalLMLabSession` in a chat](#locallmlabsession-in-a-chat-30-and-31-members), and [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker) for the tool-choice ones).
+same name ([`LocalLMLabSession` in a chat](#locallmlabsession-in-a-chat-30-to-32-members), and [Dynamic tools](#dynamic-tools-dynamictools-plug-ins-the-tool-picker) for the tool-choice ones).
 
 ```swift
 struct ChatSetup {
@@ -4450,6 +4480,7 @@ struct ChatSetup {
     var missingToolGuidance: Bool                      // true: DynamicTools' missing-tool guidance + held-back / no-tools notes
     var framesUntrustedContent: Bool                   // true: outside content reaches the model framed as data
     var asksBeforeSendingReadContent: Bool             // false: trust decides; true: sending read text out always asks
+    var asksBeforeDeletingUnnamedFiles: Bool           // 3.2, true: a read-write workspace (WorkspacesPlugin) asks before deleting a file the user never mentioned
     var permissionAsking: PermissionAsking             // .onCall
     var requestsTools: Bool                            // true: each turn also offers requestTools
     var notesChanges: Bool                             // 3.1, true: each message starts with what the last reply changed
@@ -4600,7 +4631,7 @@ SwiftUI views observe it directly.
     func delete(_ id: UUID)
     func deleteAll()
     func loadShown(_ id: UUID) -> Data?                // the HostTranscript archive
-    func loadModel(_ id: UUID) -> Transcript?          // the model's transcript
+    func loadModel(_ id: UUID) -> Transcript?          // the model's transcript; 3.2: its pictures as attached, from the chat's files
     func save(_ id: UUID, shown: Data?, model: Transcript?)
     func search(_ query: String) -> [ConversationMeta] // titles and what was said
     func searchInBackground(_ query: String) async -> [UUID]   // 3.1: search off the main thread, for a sidebar; cancelling
@@ -4860,9 +4891,9 @@ extension LocalLMLabSession {
 }
 ```
 
-### `LocalLMLabSession` in a chat (3.0 and 3.1 members)
+### `LocalLMLabSession` in a chat (3.0 to 3.2 members)
 
-The members 3.0 and 3.1 add to `LocalLMLabSession` for a chat. The rest of the session (`respond`, `hostTranscript`, `events`,
+The members 3.0, 3.1 and 3.2 add to `LocalLMLabSession` for a chat. The rest of the session (`respond`, `hostTranscript`, `events`,
 `contextBudget`…) is in [the model layer section](#the-model-layer-locallmlab-routing-providers-sessions). Set these
 before the first turn. `ChatSetup.makeSession` sets most of them for you. The members that steer tool choice (`standingInstructions`,
 `permissionAsking`, `requestsTools`, `toolContext`, `usesDynamicTools`, `updateDynamicTools(_:)`, `pinTools(_:)`,
@@ -4887,9 +4918,10 @@ extension LocalLMLabSession {
     var summaryWatch: GenerationWatch                  // 3.1, default .turn: how compaction and handoff summaries are watched
     var chatMemory: ChatMemoryOptions?                 // 3.2, nil (off): once compacted, turns also offer searchChat and readChatTurn
     var trimsOldResults: Bool                          // default false; when true, past half the window (or 64,000 tokens) older long results become notes, last 3 exchanges whole
-    var sendsImagesToModel: Bool                       // default false; when true, image attachments go in the prompt (vision models only; others throw)
+    var sendsImagesToModel: Bool                       // default false; when true, image attachments go in the prompt (vision models only; others throw); 3.2: one that can't be opened is left out, and the model told
     var framesUntrustedContent: Bool                   // default false; when true, outside content reaches the model framed as data (ContentFrame)
     var asksBeforeSendingReadContent: Bool             // default false; when true, a call sending out text the assistant read asks even on a trusted server
+    var asksBeforeDeletingUnnamedFiles: Bool           // 3.2, default true; a read-write workspace (WorkspacesPlugin) asks before deleting a file the user never mentioned
     var auditConversation: String?                     // the conversation audit entries name; ChatController sets its chat's ID
 
     func linkSources(in text: String) async -> [(url: URL, source: LinkSource)]   // each link in a reply and where it came from; reads images (≤1 s each)
@@ -4946,7 +4978,7 @@ kinds of tool change (`ToolChange`) under [Tool drift](#tool-drift), and
 @MainActor final class MCPServerManager {
     init(responseLimits: MCPResponseLimits = .default, handlers: MCPClientHandlers = MCPClientHandlers(),
          versionNegotiation: MCPVersionNegotiation = .auto, liveUpdates: Bool = true)   // liveUpdates: false ⇒ no subscriptions/listen
-    private(set) var servers: [MCPServerID: MCPServerState] { get }
+    var servers: [MCPServerID: MCPServerState] { get }
     var serverChanges: AsyncStream<[MCPServerID: MCPServerState]> { get }   // the whole dictionary on every change, current value first
     var estimatedTotalTokens: Int { get }   // tool tokens of every connected, enabled server (toolsForSession's filter)
     var audit: SecurityAudit { get }        // the lab's audit stream when it belongs to one, else its own
@@ -6334,11 +6366,13 @@ struct ChatSidebar<Footer: View>: View {   // the chat list: search, rename, del
          conversations: ((String) -> [ConversationMeta])? = nil,   // the chats for a search; store.search by default
          responding: Bool = false,      // the open chat is replying: a click still goes to `open`, but its row isn't left highlighted
          notice: String? = nil,         // a line under the list ("Wait for this reply…")
+         detail: ((ConversationMeta) -> String?)? = nil,   // 3.1: a short line after each chat's date, such as its model
          @ViewBuilder footer: @escaping () -> Footer)
 }
 extension ChatSidebar where Footer == EmptyView {
     init(store: ConversationStore, selection: UUID?, open: @escaping (UUID) -> Void, delete: @escaping (UUID) -> Void,
-         conversations: ((String) -> [ConversationMeta])? = nil, responding: Bool = false, notice: String? = nil)
+         conversations: ((String) -> [ConversationMeta])? = nil, responding: Bool = false, notice: String? = nil,
+         detail: ((ConversationMeta) -> String?)? = nil)
 }
 struct ChatEmptyStateView: View {   // no chat open: the app's name, what it does, and New Chat
     init(title: String, message: String, newChat: @escaping () -> Void)

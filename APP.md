@@ -37,7 +37,7 @@ On macOS 26 only Apple's on-device model runs; open-weight (MLX) models and host
 
 ## Also in this repository
 
-- **[toolkit/](toolkit/)**: the `localai-cli` toolkit (zip + `.sha256`). `0.6` to `1.0.0-beta.3` are checked in here;
+- **[toolkit/](toolkit/)**: the `localai-cli` toolkit (zip + `.sha256`). Only `0.8.0` is checked in here;
   `1.0.0-beta.4` through `1.0.0-RC.1` shipped as a release asset on
   [`ancientcomputing/locallm-releases`](https://github.com/ancientcomputing/locallm-releases/releases); from
   `1.0.0-GA` on it ships as a release asset on this repo, alongside the app DMG. See that folder's README to

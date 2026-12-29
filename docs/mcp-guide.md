@@ -5,7 +5,8 @@ The MCP client in depth: connecting to a server, signing in, what a tool call re
 
 > **What changed in 3.0:** resources and prompts in chat, richer tool results, paste-a-setup, per-app sign-in names, a
 > 20,000-character cap on what the model sees of a result, and tools reaching the model as `<prefix>_<tool>`. The short
-> list is in [the SDK guide](sdk-guide.md#mcp-servers); the sections below cover 3.0.
+> list is in [the SDK guide](sdk-guide.md#mcp-servers); the sections below cover 3.0 and later. 3.1 added review of a server's resources, several read-only calls at once,
+> and custom HTTP headers.
 > Trust and review of servers is in [MCP security in your app](https://thisbrain.ai/locallm/mcp-security.html).
 
 ## Connecting to an MCP server: three auth options, and how to pick between them
@@ -32,6 +33,12 @@ your own — this section explains what each requires, either way.
 | `.none` | Notion, Todoist, Linear-shaped servers | Nothing up front — just the server URL; if the server uses OAuth with Dynamic Client Registration, the client detects it and runs the sign-in itself |
 | `.pat` | Static-bearer-token servers (e.g. GitHub-shaped) | A text field for the user's token |
 | `.oauthManual` | Servers with no Dynamic Client Registration (e.g. Slack-shaped) | A text field for a pre-registered OAuth client ID |
+
+### Custom HTTP headers (3.1)
+
+Some company servers want an extra header on every request, such as an API key in `x-api-key`. Pass it when you add the server:
+`lab.mcp.addServer(url: url, displayName: "Orders", headers: ["x-api-key": key])`. The value is kept in the Keychain. Components'
+`MCPHeaderFields` gives you the rows for a settings screen.
 
 ### OAuth redirect URI — MUST set this yourself (if your server uses OAuth)
 

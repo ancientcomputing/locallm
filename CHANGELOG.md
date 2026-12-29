@@ -1,8 +1,8 @@
 # Changelog — LocalLM SDK
 
 This tracks the **public SDK surface** (`LocalLMLabSDKCore`, `LocalLMLabSDKClaude`,
-`LocalLMLabSDKInference`, `LocalLMLabSDKRemote`, `LocalLMLabSDKComponents`) as consumed from
-this repo. Dates are release dates. Each version maps to a GitHub Release on
+`LocalLMLabSDKInference`, `LocalLMLabSDKRemote`, `LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost`,
+`LocalLMLabSDKTools`) as consumed from this repo. Dates are release dates. Each version maps to a GitHub Release on
 `ancientcomputing/locallm` (tag `v<version>`); the xcframework checksums live on the release,
 not here.
 
@@ -27,9 +27,9 @@ RC.1 entry, and each entry's own "Beta caveats" apply to the betas.)
 ## 3.2.0 — GA — 2026-12-27
 
 Additive only: code that builds against 3.1 builds unchanged. One initializer, `RemoteModel.init`, gained a
-defaulted parameter; no declaration was removed. **Three things behave differently without a change in your code:** attached pictures go to more models, a
-local model's default sampling follows its maker, and OpenRouter models no longer count as taking pictures. Each is
-marked **Behavior** below.
+defaulted parameter; no declaration was removed. **Four things behave differently without a change in your code:** attached pictures go to more models, a
+local model's default sampling follows its maker, OpenRouter models no longer count as taking pictures, and a
+read-write workspace asks before deleting a file the user didn't mention. Each is marked **Behavior** below.
 
 ### Pictures
 
@@ -50,6 +50,14 @@ marked **Behavior** below.
 - **The prompt cache holds pictures** for the local models above, so a chat with a picture is no longer read whole on every
   message. After 12 pages, the next turn's first word went from 10.9 s to 0.4 s on Muse Glimmer 1.5, and from 5.0 s to 0.16 s on
   Qwen4 (M5 Max).
+- **A chat with pictures stays in the prompt cache when it's opened again.** `ConversationStore` saved each picture as a JPEG, which
+  changes it slightly, so going back to a chat, or reopening it after a relaunch, made a local model read it all again from its
+  first picture. `ConversationStore.loadModel` now takes each picture from the chat's own files, as it was attached. If you save
+  Apple's `Transcript` yourself, your pictures still come back as JPEG copies.
+- **Fixed: Qwen4 read nearly the whole chat again on every message** once a chat had a picture and tools had been added partway
+  through it.
+- **Fixed: an image that can't be opened made the whole message fail.** A damaged picture or an SVG is now left out, the rest of
+  the message goes through, and the model is told which file it can't see.
 - Pictures reach local models at up to 1,536 pixels on the long side. Before, they were shrunk to 512 x 512.
 - **Fixed: Gemma 4 could end the app on an M5** when a chat of 1,024 tokens or more had a picture.
 
@@ -90,11 +98,46 @@ marked **Behavior** below.
 - **Fixed: a sound answer in Hindi or Korean could be stopped as broken words.** The check for writing that falls apart
   counted a letter with its vowel sign, or a whole Korean syllable, as one letter, so ordinary words looked like short
   pieces. It now counts the letters and signs as they're written. In every release since 3.1.0-RC.
+- **Fixed: a reply that spelled words out could be stopped as broken words.** Counting the letters in a word ("s t r a w b e r r y")
+  or a poem's syllables ("then-it-goes-stale = 4") looked like writing that had fallen apart. Pieces that spell out words written
+  nearby, or a hyphenated chain with its count right after it, no longer count as broken. In every release since 3.1.0-RC.
 - **Fixed: a long list of figures could be stopped as a loop,** and an answer that ended by offering a next step ("attach the
   file, and I'll check") could be taken for one that had stopped partway.
 
+### Safety
+
+- **Behavior: a read-write workspace now asks before deleting a file the user didn't mention.** Once the assistant has read
+  something in the chat (a page, a file, a picture, a tool result), deleting a file the user never mentioned asks first.
+  Before, hidden instructions in a page could send a file to the Trash with nobody asked. One yes covers deletes in that
+  folder for the rest of the reply. Files the assistant made in that chat don't ask, and neither does a file the user
+  names. It asks even under "Always allow". **If your app has nobody to answer, these deletes are refused:** set
+  `asksBeforeDeletingUnnamedFiles = false` on `ChatSetup` or the session to go back to the old behavior.
+- **Fixed: `writeFile` could replace a file it hadn't read** when the path was written in a roundabout way
+  (`folder/../notes.md`). It now finds the real file and asks the model to read it first.
+- **Fixed: the check for copied text could miss a short piece.** The warning that a call would send out text the assistant
+  read missed most copies between 40 and 48 characters, and any copy whose line breaks had changed. It now finds every copy
+  of 40 characters or more, whatever its spacing, and shows the pieces that matter most, the user's own files first.
+- **Fixed: a review, sign-in or permission card could be lost.** When a call needed one, the model was told the user would be
+  asked after the reply. If the reply then failed, or the session ran the turn again by itself, the card never came. The call
+  itself stayed blocked. `ChatController` now shows the card in both cases. **If your app reads `gatesAfterTurn` itself, check
+  it after a turn that throws too.**
+- **Fixed: a tool that waits for a review or a sign-in asked for an approval on every call,** though a yes couldn't run it. In one
+  test a model tried 17 times in a reply. After the first call, the rest are now refused without asking, and the model is told
+  to stop trying.
+- **A refused call now speaks to the user.** Its row says "changed since you accepted it", not "since the user accepted it". The
+  reason in `ToolCallRecord.state` has the user's wording, and `output` has the model's.
+- **The confirmation sheet makes these two questions harder to click through.** Return no longer allows them, and the delete
+  shows a trash can. The new `PendingToolCall.warnings` says which one it is, for a sheet of your own.
+- **The reason for sending read text has new words.** "it would send text from something the assistant read out of this Mac
+  (…)" is now "This sends text the assistant read to Team Chat, outside this Mac: …". **If your app looks for the old words,
+  for example to shorten its log, check `warnings` for `.sendsReadText` instead.**
+
 ### Known issues
 
+- **A planted instruction can still edit or add files in a read-write workspace** without a question, and can delete one the
+  user mentioned, or whose name is an everyday word they typed (`notes.md` in "tidy my notes"). Deleted files go to the
+  Trash, and a file `writeFile` replaces keeps its old version in the chat's folder, but an edit or an addition can't be undone.
+  For folders that matter, use "ask before changes".
 - **Qwen3.8, Qwen4 and Ternary Bonsai 2.5 can drop digits or letters from large print in a picture** when the background is one
   flat color, as on a slide, a screenshot or a poster. The reply gives no sign of it. In our tests the same print on a textured
   background, as in a photo, was read right. Check numbers that matter, or use Gemma 4 E4B or 12B, which read
@@ -109,10 +152,10 @@ marked **Behavior** below.
 ### Checksums (SHA-256)
 
 ```
-LocalLMLabSDKCore-3.2.0-GA.xcframework.zip       cbf01ec4aa63ad1aacc83b9a5bdc6c1bb41bdc6e3b27bd63ebab4960b94dd938
-LocalLMLabSDKClaude-3.2.0-GA.xcframework.zip     811a8a734dfff3d0dd5841cb3669e936508d2d9ded00143777bb4043bf0810f4
-LocalLMLabSDKInference-3.2.0-GA.xcframework.zip  8106f327c7bc8ee728c9c8041eead059ca99554847ecabba727a05c14161b254
-LocalLMLabSDKRemote-3.2.0-GA.xcframework.zip     9c21c713282204886b86d08953c9f9221368e11403c9eef2d1f606bdfd1fb587
+LocalLMLabSDKCore-3.2.0-GA.xcframework.zip       167af1457eb24853611e932962344719f7144a66b7626c82b1e5ca8c3b5e8fe1
+LocalLMLabSDKClaude-3.2.0-GA.xcframework.zip     6343514156a6e2470495c6ad11c8c8d436e0aee5f2310d8d3b2d865d3291bf34
+LocalLMLabSDKInference-3.2.0-GA.xcframework.zip  4621946b8f1a0cc3d858c8c733740aa624fb39837b98d2fc4052b2927d4c6bde
+LocalLMLabSDKRemote-3.2.0-GA.xcframework.zip     ccc5bd178ecf230406844ddb2c1f9f3d038996b65545d569d6f3f4a936bc9d58
 ```
 
 ---

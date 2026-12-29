@@ -44,7 +44,7 @@ first.
 | **Connect on use** | A server is connected only when a tool from it is chosen, not when the app starts. Idle servers disconnect. |
 | **MCP server** | A program or web service, usually written by someone else, that offers tools through MCP. A calendar service or a code host might each run one. |
 | **Plug-in** | A bundle of built-in tools shipped with the SDK, such as Calendar, Reminders, Web or Files. |
-| **Workspace** | A folder the user lets the assistant use, with an access level (read only, ask before changes, or read and write). |
+| **Workspace** | A folder the user lets the assistant use, with an access level (read only, ask before changes, or read and write). Even with read and write, the assistant asks before deleting a file the user didn't mention (3.2). |
 | **MCP App (widget)** | A small interactive view that an MCP server supplies and the app shows inside the chat, such as a task list. |
 | **Elicitation** | An MCP server asking the user a question or for input, through the app. |
 | **Sampling** | An MCP server asking the app's model to write text on the server's behalf. |

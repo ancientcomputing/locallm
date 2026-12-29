@@ -45,22 +45,22 @@ let package = Package(
         .binaryTarget(
             name: "LocalLMLabSDKCore",
             url: "\(releaseURL)/LocalLMLabSDKCore-\(release).xcframework.zip",
-            checksum: "cbf01ec4aa63ad1aacc83b9a5bdc6c1bb41bdc6e3b27bd63ebab4960b94dd938"
+            checksum: "167af1457eb24853611e932962344719f7144a66b7626c82b1e5ca8c3b5e8fe1"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKInference",
             url: "\(releaseURL)/LocalLMLabSDKInference-\(release).xcframework.zip",
-            checksum: "8106f327c7bc8ee728c9c8041eead059ca99554847ecabba727a05c14161b254"
+            checksum: "4621946b8f1a0cc3d858c8c733740aa624fb39837b98d2fc4052b2927d4c6bde"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKRemote",
             url: "\(releaseURL)/LocalLMLabSDKRemote-\(release).xcframework.zip",
-            checksum: "9c21c713282204886b86d08953c9f9221368e11403c9eef2d1f606bdfd1fb587"
+            checksum: "ccc5bd178ecf230406844ddb2c1f9f3d038996b65545d569d6f3f4a936bc9d58"
         ),
         .binaryTarget(
             name: "LocalLMLabSDKClaude",
             url: "\(releaseURL)/LocalLMLabSDKClaude-\(release).xcframework.zip",
-            checksum: "811a8a734dfff3d0dd5841cb3669e936508d2d9ded00143777bb4043bf0810f4"
+            checksum: "6343514156a6e2470495c6ad11c8c8d436e0aee5f2310d8d3b2d865d3291bf34"
         ),
         .target(
             name: "LocalLMLabSDKComponents",

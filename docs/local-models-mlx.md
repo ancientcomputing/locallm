@@ -40,19 +40,21 @@ let check = try await mlx.validate("mlx-community/Qwen3-8B-4bit")   // Preflight
 //     each failure names its stage.
 
 // Download, tracking progress
+var installed: InstalledModel?
 for try await event in mlx.download("mlx-community/Qwen3-8B-4bit") {
     if case .progress(_, _, let fraction) = event { updateBar(fraction) }
-    if case .completed(let installed) = event { /* InstalledModel */ }
+    if case .completed(let model) = event { installed = model }
 }
 
-// A "Cancel" button (since 3.2 the next download picks up where this one stopped): aborts the real transfer, not just this loop's iteration — the stream
-// finishes by throwing (typically CancellationError) instead of yielding .completed. Equivalent
-// to cancelling the Task driving the `for try await` above, for callers not structured that way.
+// A Cancel button. It stops the download itself, and the loop above ends with an error (usually CancellationError).
+// Since 3.2 the next download picks up where this one stopped.
 mlx.cancelDownload("mlx-community/Qwen3-8B-4bit")
 
 // Post-download smoke test — a real prompt + a trivial tool call. Authoritative for
 // that model's ModelCapabilities (some downloaded models can't reliably tool-call).
-let report = await mlx.capabilityProbe(installed.id)   // ModelCapabilityReport
+if let installed {
+    let report = await mlx.capabilityProbe(installed.id)   // ModelCapabilityReport
+}
 // report.capabilities: .toolCalling, .guidedGeneration (respond(to:generating:) — run on
 // languageModelSession, see "Running a turn"), .reasoningToggle
 // This is authoritative. For a starting shortlist of what tool-calls and what doesn't,
@@ -195,6 +197,8 @@ mlx.pairVisionPart(MLXVisionPartSpec(repoID: visionPartRepo), with: superRepo)  
 - **Large print on a flat background can lose characters.** Qwen3.8, Qwen4 and Ternary Bonsai 2.5 can drop digits or letters from
   large print on one flat color, as on a slide or a screenshot, and the reply gives no sign of it. Check numbers that matter, or
   use Gemma 4 E4B or 12B, which read our test signs right.
+- **A picture that can't be opened is left out.** That happens with a damaged file, and with an SVG. The rest of the message still goes
+  through, and the model is told which file it can't see.
 - **Changing to a model that doesn't see** is safe: it is told a picture was there and that it can't see it.
 
 Text in a picture is outside content, like a web page's: [what the SDK does about it](security-guide-for-hosts.md).
@@ -212,10 +216,12 @@ let session = try lab.makeSession(route: .local, tools: tools,
                                   options: SessionOptions(effort: .low, temperature: 0.3))
 ```
 
-**`effort` is graded on some models.** Three of the models added in 3.2 take a level, not only on and off:
+**`effort` is graded on some models.** Five kinds of model take a level, not only on and off. The table shows what each one is told:
 
 | Model | `.off` | `.low` | `.medium` | `.high` | `.xhigh`, `.max` | Not set |
 |---|---|---|---|---|---|---|
+| Qwen4 | off | low | high | high | xhigh | high |
+| Inkling 2 | none | low | medium | high | xhigh, max | its own default |
 | Muse Glimmer 1.5 | low | low | medium | high | xhigh | xhigh |
 | Mistral 5 Nano | low | low | high | high | max | high |
 | Dory 2.0 | off | lower | lower | full | full | lower |
@@ -252,6 +258,7 @@ let calls = number(MLXUsageMetadataKey.rounds)                // 1 + one per too
 | `MLXUsageMetadataKey` | Value (turn total) |
 |---|---|
 | `promptTokens`, `generatedTokens` | Tokens read and written, summed over the turn's model calls |
+| `cachedPromptTokens` | Tokens that came from the prompt cache, so the model didn't read them again |
 | `promptSeconds`, `generateSeconds` | Time in each phase |
 | `promptTokensPerSecond` (pp), `tokensPerSecond` (tg) | Σ tokens ÷ Σ seconds — absent if no time was measured |
 | `rounds` | Model calls: the first, plus one per round after tool calls |
@@ -263,9 +270,9 @@ Three things to know when reading usage:
 
 - **`languageModelSession.usage` is the whole session**, summed over every model call — it grows
   each turn. One turn's figures are on that turn's response, as above.
-- **A tool round re-reads the whole conversation.** Each model call in a turn processes everything
-  before it again, so `promptTokens` for a tool turn is roughly *calls × conversation*, and one tool
-  call can double a long prompt's reading time. Prefer giving the model facts directly over a tool
+- **With the prompt cache on, a tool round reads only what is new.** `promptTokens` counts what the model actually read, and
+  `cachedPromptTokens` what came from the cache. Without the cache, every model call in a turn reads the whole conversation again,
+  so one tool call can double a long prompt's reading time. Either way, prefer giving the model facts directly over a tool
   it must call each turn — e.g. the date through [`turnContext`](sdk-guide.md#building-a-chat-app--hosttranscript-streamresponse-turncontext), not a clock tool.
 - **pp from a short prompt is mostly overhead.** Measure prefill speed on a prompt of a few
   thousand tokens.
@@ -405,7 +412,7 @@ mlx.pairAdapter(AdapterSpec(source: .huggingFace(repoID: "stbenjam/qwen3-0.6b-ha
 mlx.pairDraftModel(nil, with: "mlx-community/Qwen3-8B-4bit")
 ```
 
-- **Speed helper** must share the base model's tokenizer — in practice, the same model family at
+- **Speed helper** turns the prompt cache off while it's paired, so a long chat can be slower overall. It must share the base model's tokenizer — in practice, the same model family at
   a much smaller size. The combined base+draft weight size is checked against the same
   `preflightLimits.maxWeightFractionOfRAM` (70% by default) the single-model download warning
   already uses. **`numDraftTokens` matters more than you'd expect, so measure.** It is how many

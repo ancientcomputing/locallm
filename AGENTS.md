@@ -1,7 +1,7 @@
 # Working with the LocalLM SDK (for coding agents)
 
-This is the public home of the LocalLM Lab SDK (release `3.2.0-GA`): its documentation, examples, the source of
-`Components` and `MCPAppsHost`, and links to the prebuilt frameworks on the GitHub releases. The rest of the SDK's source
+This is the public home of the LocalLM SDK (release `3.2.0-GA`): its documentation, examples, the source of
+`Components`, `MCPAppsHost` and `Tools`, and links to the prebuilt frameworks on the GitHub releases. The rest of the SDK's source
 is closed, so you build apps that use it. You do not edit the SDK.
 
 If you are helping a developer build, debug or change a macOS app that uses the SDK, read the skill first:
@@ -39,6 +39,10 @@ Use these in order, and do not write SDK code from memory:
 8. **An attached picture leaves the Mac when the model is hosted** (3.2, `ChatSetup.images = .automatic`, the default). Tell
    the user first, or set `.readText` to send only the text read in it. An OpenRouter model gets pictures only with
    `RemoteModel(id:imageInput: true)`.
+9. **Once the assistant has read something, deleting a file the user never mentioned asks first, even in a `.readWrite` workspace**
+   (3.2, `WorkspacesPlugin`). With no one to answer, the delete is refused and the model reads `DENIED: ...`, unless the session uses
+   `AllowingToolAuthorizer`, which allows everything. For an app that runs unattended, ask the developer before
+   you set `asksBeforeDeletingUnnamedFiles = false` on `ChatSetup` or the session.
 
 ## Verify before you say it works
 
@@ -53,9 +57,9 @@ This repo is a Swift package. Add it by URL with the rule **Branch** `3.2.0-GA` 
 version rule such as "Up to Next Major" does not apply): in an Xcode project, File → Add Package Dependencies (the command needs an open project; with no project, use a Swift package); in a `Package.swift`,
 `.package(url: "https://github.com/ancientcomputing/locallm", branch: "3.2.0-GA")` and
 `.product(name: "LocalLMLabSDKCore", package: "locallm")`. The products are `LocalLMLabSDKCore`, `LocalLMLabSDKInference`,
-`LocalLMLabSDKRemote`, `LocalLMLabSDKClaude`, `LocalLMLabSDKComponents` and `LocalLMLabSDKMCPAppsHost`; add only what the app uses.
+`LocalLMLabSDKRemote`, `LocalLMLabSDKClaude`, `LocalLMLabSDKComponents`, `LocalLMLabSDKMCPAppsHost` and `LocalLMLabSDKTools`; add only what the app uses.
 To pin the exact files instead, the four frameworks are binary targets: the release's `.xcframework.zip` URL and the checksum from
-the `.sha256` file beside it. A Swift package *executable* (not an Xcode app project) also needs `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]`, or it builds but fails at launch with `Library not loaded: @rpath/...`; an Xcode app project doesn't. `Components` and `MCPAppsHost` are source in this repo. The
+the `.sha256` file beside it. A Swift package *executable* (not an Xcode app project) also needs `linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]`, or it builds but fails at launch with `Library not loaded: @rpath/...`; an Xcode app project doesn't. `Components`, `MCPAppsHost` and `Tools` are source in this repo. The
 [quickstart](docs/quickstart.md) has the steps and a manifest, and the examples' `Package.swift` files have working ones.
 
 ## If you do not have this repo on disk
