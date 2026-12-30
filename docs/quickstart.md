@@ -292,6 +292,10 @@ The same code can also reach hosted models through `LocalLMLabSDKRemote`. A mode
 that live on a server someone else runs. `lab.mcp` holds your servers, and the session offers their tools to the model. Start with
 [MCP in your app](https://thisbrain.ai/locallm/mcp-sdk.html), which has a safe first setup.
 
+**Build a full chat app.** The chat above is gone when your app quits. [From Quickstart to ChatDK](https://thisbrain.ai/locallm/chatdk-guide.html)
+turns it into a full one in six steps, using the SDK's Chat Development Kit (ChatDK): saved chats, a model that runs on the Mac,
+long chats, and tools that ask before they change the user's files. The finished app is [`examples/chatdk-chat`](../examples/chatdk-chat).
+
 **See a full-featured chat app.** [LocalLM Chat](https://thisbrain.ai/locallmchat/) is what a chat on this SDK can grow into,
 for longer and more involved work. It runs open-weight models on the Mac, reads and edits files in the folders you choose,
 works with your calendar, reminders and contacts, and connects to MCP servers. It picks the few tools each message needs,
